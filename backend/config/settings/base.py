@@ -215,6 +215,10 @@ DEFAULT_FROM_EMAIL = 'noreply@hospitalai.local'
 # Optional — set EMAIL_HOST in .env to enable real SMTP sending (e.g. Gmail, Brevo free tier).
 # When EMAIL_HOST is blank (default), the console backend above stays in effect (zero cost).
 EMAIL_HOST = env('EMAIL_HOST', default='')
+EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=4)
+RESEND_API_KEY = env('RESEND_API_KEY', default='')
+BREVO_API_KEY = env('BREVO_API_KEY', default='')
+
 if EMAIL_HOST:
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
     EMAIL_PORT = env.int('EMAIL_PORT', default=587)

@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.appointments.models import Appointment
 from apps.billing.models import Invoice
 from apps.notifications.models import Notification
+from apps.notifications.email_service import dispatch_email
 
 PORTAL_URL = getattr(settings, 'FRONTEND_URL', 'https://medi-flow-ai-steel.vercel.app')
 
@@ -185,13 +186,11 @@ MediFlow AI Healthcare Center
         action_text="View in Patient Portal"
     )
 
-    send_mail(
+    dispatch_email(
+        recipient_email=patient_email,
         subject=patient_subject,
-        message=patient_text_body,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[patient_email],
-        fail_silently=True,
-        html_message=patient_html
+        plain_text=patient_text_body,
+        html_content=patient_html
     )
 
     # 3. Doctor In-App Notification & Detailed Email
@@ -249,13 +248,11 @@ MediFlow AI Clinical Suite
         )
 
         if doctor_email:
-            send_mail(
+            dispatch_email(
+                recipient_email=doctor_email,
                 subject=doc_subject,
-                message=doc_text_body,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[doctor_email],
-                fail_silently=True,
-                html_message=doc_html
+                plain_text=doc_text_body,
+                html_content=doc_html
             )
 
 
