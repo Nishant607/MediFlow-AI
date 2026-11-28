@@ -238,9 +238,14 @@ class ForgotPasswordView(views.APIView):
             import logging
             logging.getLogger(__name__).warning("Password reset email dispatch error: %s", mail_err)
 
-        return Response({
+        resp_payload = {
             'message': 'A 6-digit verification code has been sent to your registered email address.'
-        }, status=status.HTTP_200_OK)
+        }
+        if getattr(settings, 'DEBUG', False) or getattr(settings, 'EMAIL_BACKEND', '').endswith('console.EmailBackend'):
+            resp_payload['dev_otp'] = otp_code
+            resp_payload['hint'] = f"Verification Code: {otp_code} (Console/Dev mode)"
+
+        return Response(resp_payload, status=status.HTTP_200_OK)
 
 
 class ResetPasswordView(views.APIView):
