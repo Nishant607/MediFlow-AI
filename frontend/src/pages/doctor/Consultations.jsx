@@ -22,6 +22,7 @@ import PatientHistoryPanel from '../../components/doctor/PatientHistoryPanel';
 import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import AnimatedNumber from '../../components/common/AnimatedNumber';
+import { format12Hour } from '../../utils/timeHelper';
 
 /* ── helpers ─────────────────────────────────────────────── */
 const getTodayString = () => new Date().toISOString().split('T')[0];
@@ -245,7 +246,7 @@ const DoctorConsultationsPage = () => {
                           activeSessionAppointment.patient?.full_name ||
                           'Patient'}
                       </strong>{' '}
-                      • {activeSessionAppointment.appointment_time}
+                      • {format12Hour(activeSessionAppointment.appointment_time)}
                     </p>
                   </div>
                 </div>
@@ -389,7 +390,7 @@ const DoctorConsultationsPage = () => {
                             {appt.appointment_time && (
                               <span className="flex items-center gap-1">
                                 <Clock className="w-3.5 h-3.5 text-[#0EA5C9]" />
-                                {appt.appointment_time}
+                                {format12Hour(appt.appointment_time)}
                               </span>
                             )}
                             {appt.reason && (

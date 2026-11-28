@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Stethoscope, CheckCircle2, AlertCircle, Calendar, User, FileText, Pill, Activity, Check } from 'lucide-react';
 import { submitConsultation } from '../../api/medicalRecordsApi';
 import Badge from '../common/Badge';
+import { format12Hour } from '../../utils/timeHelper';
 
 const ConsultationForm = ({ appointment, onCompleted }) => {
   const [symptoms, setSymptoms] = useState('');
@@ -55,7 +56,7 @@ const ConsultationForm = ({ appointment, onCompleted }) => {
           <div>
             <h3 className="text-lg font-bold text-slate-800 font-display">Clinical Consultation</h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              Patient: <strong className="text-slate-800">{patientName}</strong> | Date: {appointment.appointment_date} at {appointment.appointment_time}
+              Patient: <strong className="text-slate-800">{patientName}</strong> | Date: {appointment.appointment_date} at {format12Hour(appointment.appointment_time)}
             </p>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Receipt, CreditCard, Calendar, Stethoscope, CheckCircle2 } from 'lucide-react';
 import Badge from '../common/Badge';
 import { formatDoctorName } from '../../utils/nameHelper';
+import { format12Hour } from '../../utils/timeHelper';
 
 const InvoiceCard = ({ invoice, onPay, isPaying }) => {
   const isPaid = invoice.status === 'PAID';
@@ -36,7 +37,7 @@ const InvoiceCard = ({ invoice, onPay, isPaying }) => {
             </div>
             <div className="text-sm font-bold text-slate-800 mt-0.5 font-display flex items-center gap-1.5">
               <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              Visit Date: {invoice.appointment_date} at {invoice.appointment_time}
+              Visit Date: {invoice.appointment_date} at {format12Hour(invoice.appointment_time)}
             </div>
           </div>
         </div>

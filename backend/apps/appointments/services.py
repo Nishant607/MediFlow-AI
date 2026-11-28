@@ -76,14 +76,14 @@ def parse_doctor_schedule(available_time_str):
 
 
 def generate_clinic_slots(start_time=None, end_time=None):
-    """Generates all 30-minute time slots between start_time and end_time."""
+    """Generates all 30-minute time slots between start_time and end_time (inclusive)."""
     start = start_time or CLINIC_START_TIME
     end = end_time or CLINIC_END_TIME
     slots = []
     current_dt = datetime.combine(datetime.today(), start)
     end_dt = datetime.combine(datetime.today(), end)
 
-    while current_dt < end_dt:
+    while current_dt <= end_dt:
         slots.append(current_dt.time())
         current_dt += timedelta(minutes=SLOT_DURATION_MINUTES)
     return slots
@@ -143,8 +143,10 @@ def get_available_slots(doctor, target_date):
         # Past slots for today or prior dates are marked not available so UI cuts them out!
         is_past = (target_date < today) or (target_date == today and slot_time <= now_time)
         available = not (is_booked or is_past)
+        display_str = slot_time.strftime('%I:%M %p')
         available_slots.append({
             "time": slot_time.strftime('%H:%M'),
+            "display_time": display_str,
             "available": available
         })
 

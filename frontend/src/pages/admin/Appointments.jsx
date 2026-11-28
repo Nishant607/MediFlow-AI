@@ -21,6 +21,7 @@ import { getAllAppointments } from '../../api/appointmentsApi';
 import AdminLayout from '../../components/admin/AdminLayout';
 import AdminComingSoon from '../../components/admin/AdminComingSoon';
 import Skeleton from '../../components/common/Skeleton';
+import { format12Hour } from '../../utils/timeHelper';
 
 const statusBadge = (status) => {
   switch ((status || '').toUpperCase()) {
@@ -436,7 +437,7 @@ const AdminAppointmentsPage = () => {
                     appointments.map((a) => (
                       <tr key={a.id} className="border-b border-slate-100 hover:bg-slate-50/60 transition-colors">
                         <td className="px-5 py-3.5 font-bold text-slate-900 whitespace-nowrap">
-                          {a.appointment_date} • {a.appointment_time}
+                          {a.appointment_date} • {format12Hour(a.appointment_time)}
                         </td>
                         <td className="px-5 py-3.5 font-semibold text-slate-800">
                           {a.patient_detail?.user_full_name || 'Patient'}

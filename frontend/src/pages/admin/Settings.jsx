@@ -23,9 +23,14 @@ import {
   AlertCircle,
   Camera,
   Trash2,
+  Lock,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Send,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { updateCurrentUser } from '../../api/authApi';
+import { updateCurrentUser, forgotPassword } from '../../api/authApi';
 import AdminLayout from '../../components/admin/AdminLayout';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
 
@@ -92,6 +97,22 @@ const AdminSettingsPage = () => {
 
   // 5. Toast Feedback
   const [toastMessage, setToastMessage] = useState('');
+
+  // 6. Security & Password Credentials
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [passwordMsg, setPasswordMsg] = useState({ type: '', text: '' });
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // Inline OTP reset state
+  const [showOtpReset, setShowOtpReset] = useState(false);
+  const [resetOtp, setResetOtp] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpLoading, setOtpLoading] = useState(false);
+  const [otpMsg, setOtpMsg] = useState({ type: '', text: '' });
 
   // Load persisted preferences
   useEffect(() => {
@@ -202,6 +223,87 @@ const AdminSettingsPage = () => {
     }
   };
 
+  // Inline OTP Request Handler
+  const handleSendResetOtp = async () => {
+    setOtpLoading(true);
+    setOtpMsg({ type: '', text: '' });
+    try {
+      const email = currentUser?.email || 'admin@mediflow.ai';
+      await forgotPassword(email);
+      setOtpSent(true);
+      setOtpMsg({ type: 'success', text: `Verification OTP dispatched to ${email}. Please check your inbox!` });
+    } catch (err) {
+      setOtpMsg({ type: 'error', text: err.response?.data?.detail || 'Failed to dispatch OTP. Please try again.' });
+    } finally {
+      setOtpLoading(false);
+    }
+  };
+
+  // Inline OTP Password Reset
+  const handleOtpPasswordReset = async (e) => {
+    e.preventDefault();
+    if (!resetOtp.trim() || !newPassword || !confirmPassword) {
+      setPasswordMsg({ type: 'error', text: 'Please enter the 6-digit OTP code, new password, and confirmation.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    try {
+      await updateCurrentUser({
+        reset_otp: resetOtp.trim(),
+        new_password: newPassword.trim(),
+      });
+      setPasswordMsg({ type: 'success', text: 'Password reset successfully via OTP! Your account credentials have been updated.' });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setResetOtp('');
+      setShowOtpReset(false);
+      setOtpSent(false);
+      setOtpMsg({ type: '', text: '' });
+      setTimeout(() => setPasswordMsg({ type: '', text: '' }), 4000);
+    } catch (err) {
+      setPasswordMsg({ type: 'error', text: err.response?.data?.detail || 'Invalid or expired OTP verification code.' });
+    }
+  };
+
+  // Standard Password Update
+  const handlePasswordUpdate = async (e) => {
+    e.preventDefault();
+    if (!currentPassword.trim() || !newPassword || !confirmPassword) {
+      setPasswordMsg({ type: 'error', text: 'Please fill out all password fields.' });
+      return;
+    }
+    if (newPassword.length < 6) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordMsg({ type: 'error', text: 'New passwords do not match.' });
+      return;
+    }
+    try {
+      await updateCurrentUser({
+        current_password: currentPassword.trim(),
+        new_password: newPassword.trim(),
+      });
+      setPasswordMsg({ type: 'success', text: 'Password credentials validated and updated securely in database.' });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setTimeout(() => setPasswordMsg({ type: '', text: '' }), 4000);
+    } catch (err) {
+      const errDetail = err.response?.data?.detail || 'Current password is incorrect. Click "Forgot Password" below to reset via OTP.';
+      setPasswordMsg({ type: 'error', text: errDetail });
+    }
+  };
+
   // Crash-safe initials
   const initials = `${(firstName || 'A')[0] || 'A'}${(lastName || '')[0] || ''}`.toUpperCase();
 
@@ -247,7 +349,7 @@ const AdminSettingsPage = () => {
         <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
 
           {/* ══════════ COLUMN 1: ADMIN IDENTITY & QUICK PORTALS ══════════ */}
-          <div className="lg:col-span-1 space-y-6">
+          <div className="lg:col-span-1 space-y-6 lg:sticky lg:top-6">
 
             {/* Admin Profile Summary Card */}
             <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-6">
@@ -647,6 +749,241 @@ const AdminSettingsPage = () => {
                   <ToggleSwitch checked={alertDailyDigest} onChange={setAlertDailyDigest} />
                 </div>
               </div>
+            </div>
+
+            {/* Section 5: Password & Security Credentials */}
+            <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 sm:p-7 space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <Lock className="w-4 h-4 text-[#0EA5C9]" />
+                    Administrator Security &amp; Password Credentials
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Update your super administrator authentication credentials or reset via OTP
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowOtpReset(!showOtpReset);
+                    setPasswordMsg({ type: '', text: '' });
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-sky-200 bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-bold transition-all shadow-xs self-start sm:self-auto"
+                >
+                  <KeyRound className="w-3.5 h-3.5 text-[#0EA5C9]" />
+                  {showOtpReset ? 'Use Current Password Instead' : 'Forgot Password? Reset via OTP'}
+                </button>
+              </div>
+
+              {passwordMsg.text && (
+                <div
+                  className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                    passwordMsg.type === 'error'
+                      ? 'bg-rose-50 border-rose-200 text-rose-700'
+                      : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                  }`}
+                >
+                  {passwordMsg.type === 'error' ? (
+                    <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  )}
+                  <span>{passwordMsg.text}</span>
+                </div>
+              )}
+
+              {showOtpReset ? (
+                /* ── INLINE OTP RESET FORM ── */
+                <div className="space-y-4 bg-sky-50/50 p-5 rounded-2xl border border-sky-100">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-3.5 rounded-xl border border-sky-200 text-xs text-slate-700">
+                    <div>
+                      <span className="font-bold text-slate-800">Dispatch OTP to registered email:</span>{' '}
+                      <span className="font-mono text-[#0B7EA0]">{currentUser?.email || 'admin@mediflow.ai'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={handleSendResetOtp}
+                      disabled={otpLoading}
+                      className="inline-flex items-center gap-1.5 bg-[#0EA5C9] hover:bg-[#0B7EA0] text-white px-4 py-2 rounded-lg text-xs font-bold transition-all disabled:opacity-50 shrink-0 shadow-xs"
+                    >
+                      {otpLoading ? (
+                        <RotateCcw className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )}
+                      {otpSent ? 'Resend Code' : 'Send Verification OTP'}
+                    </button>
+                  </div>
+
+                  {otpMsg.text && (
+                    <div className={`p-3 rounded-xl border text-xs font-semibold ${
+                      otpMsg.type === 'error' ? 'bg-rose-50 border-rose-200 text-rose-700' : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                    }`}>
+                      {otpMsg.text}
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                      6-Digit Verification Code (OTP)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={6}
+                      value={resetOtp}
+                      onChange={(e) => setResetOtp(e.target.value)}
+                      placeholder="Enter 6-digit OTP received on email"
+                      className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all font-mono tracking-widest"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                        New Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showNewPassword ? 'text' : 'password'}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 pr-10 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Confirm New Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 pr-10 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handleOtpPasswordReset}
+                      className="inline-flex items-center gap-2 bg-[#0EA5C9] hover:bg-[#0B7EA0] text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
+                    >
+                      Reset Password via OTP
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                /* ── STANDARD CURRENT PASSWORD FORM ── */
+                <div className="space-y-4">
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
+                        Current Password
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => setShowOtpReset(true)}
+                        className="text-[11px] font-bold text-[#0EA5C9] hover:underline"
+                      >
+                        Forgot Current Password?
+                      </button>
+                    </div>
+                    <div className="relative">
+                      <input
+                        type={showCurrentPassword ? 'text' : 'password'}
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Enter your current password"
+                        className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 pr-10 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPassword(!showCurrentPassword)}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                      >
+                        {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                        New Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showNewPassword ? 'text' : 'password'}
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 pr-10 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPassword(!showNewPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                        Confirm New Password
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showConfirmPassword ? 'text' : 'password'}
+                          value={confirmPassword}
+                          onChange={(e) => setConfirmPassword(e.target.value)}
+                          placeholder="••••••••"
+                          className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 pr-10 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                        >
+                          {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="pt-2 flex justify-end">
+                    <button
+                      type="button"
+                      onClick={handlePasswordUpdate}
+                      className="inline-flex items-center gap-2 bg-slate-900 hover:bg-black text-white px-5 py-2.5 rounded-xl text-xs font-bold transition-all shadow-sm"
+                    >
+                      Update Password
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Bottom Actions Bar */}

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Calendar, Clock, Stethoscope, User, Play, XCircle, FileText } from 'lucide-react';
 import Badge from '../common/Badge';
 import { formatDoctorName } from '../../utils/nameHelper';
+import { format12Hour } from '../../utils/timeHelper';
 
 const AppointmentCard = ({ appointment, onCancel, isDoctorView = false, onStartConsultation }) => {
   const doctorName = appointment.doctor_detail?.user_full_name || appointment.doctor_name || 'Doctor';
@@ -61,7 +62,7 @@ const AppointmentCard = ({ appointment, onCancel, isDoctorView = false, onStartC
           <Clock className="w-4 h-4 text-slate-400" />
           <div>
             <span className="text-slate-500 block text-[10px] uppercase font-semibold">Time</span>
-            <span className="font-semibold text-slate-800">{appointment.appointment_time}</span>
+            <span className="font-semibold text-slate-800">{format12Hour(appointment.appointment_time)}</span>
           </div>
         </div>
       </div>

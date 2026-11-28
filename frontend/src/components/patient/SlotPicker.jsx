@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Clock, AlertTriangle, CalendarX } from 'lucide-react';
+import { format12Hour } from '../../utils/timeHelper';
 
 const SlotPicker = ({ slots = [], selectedSlot, onSelectSlot, isClosed = false, message }) => {
   if (isClosed) {
@@ -48,7 +49,7 @@ const SlotPicker = ({ slots = [], selectedSlot, onSelectSlot, isClosed = false, 
                   : 'bg-slate-100 border-slate-200 text-slate-400 cursor-not-allowed line-through opacity-60'
               }`}
             >
-              {slot.time}
+              {slot.display_time || format12Hour(slot.time)}
             </motion.button>
           );
         })}

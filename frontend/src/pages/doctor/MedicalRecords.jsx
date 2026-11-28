@@ -21,6 +21,7 @@ import PatientHistoryPanel from '../../components/doctor/PatientHistoryPanel';
 import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import AnimatedNumber from '../../components/common/AnimatedNumber';
+import { format12Hour } from '../../utils/timeHelper';
 
 /* ── helpers ─────────────────────────────────────────────── */
 const getTodayString = () => new Date().toISOString().split('T')[0];
@@ -299,7 +300,7 @@ const DoctorMedicalRecordsPage = () => {
                             {pName}
                           </p>
                           <p className="text-[11px] text-slate-400 truncate">
-                            {appt.appointment_time || 'Scheduled'}
+                            {appt.appointment_time ? format12Hour(appt.appointment_time) : 'Scheduled'}
                           </p>
                         </div>
                       </div>

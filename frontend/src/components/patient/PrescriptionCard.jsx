@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { Stethoscope, Calendar, Clock, Pill, Activity, FileText } from 'lucide-react';
 import Badge from '../common/Badge';
 import { formatDoctorName } from '../../utils/nameHelper';
+import { format12Hour } from '../../utils/timeHelper';
 
 const PrescriptionCard = ({ prescription }) => {
   const doctorName = prescription.doctor_detail?.user_full_name || 'Doctor';
@@ -26,7 +27,7 @@ const PrescriptionCard = ({ prescription }) => {
         </div>
         <span className="text-xs text-slate-600 bg-slate-100 px-3 py-1.5 rounded-full border border-slate-200 font-mono flex items-center gap-1.5">
           <Calendar className="w-3.5 h-3.5 text-slate-400" />
-          {prescription.appointment_date} {prescription.appointment_time && `at ${prescription.appointment_time}`}
+          {prescription.appointment_date} {prescription.appointment_time && `at ${format12Hour(prescription.appointment_time)}`}
         </span>
       </div>
 

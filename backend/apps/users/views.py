@@ -118,10 +118,27 @@ class UserMeView(generics.RetrieveUpdateAPIView):
             user.full_name = full_name
             user.save()
 
-        # Update password if provided
-        current_password = request.data.get('current_password')
-        new_password = request.data.get('new_password')
-        if current_password and new_password:
+        # Update password if provided (either via current_password or reset_otp)
+        current_password = (request.data.get('current_password') or '').strip()
+        new_password = (request.data.get('new_password') or '').strip()
+        reset_otp = (request.data.get('reset_otp') or '').strip()
+
+        if reset_otp and new_password:
+            otp_obj = PasswordResetOTP.objects.filter(
+                user=user,
+                otp_code=reset_otp,
+                is_used=False,
+                expires_at__gt=timezone.now()
+            ).order_by('-created_at').first()
+            if not otp_obj:
+                return Response({'detail': 'Invalid or expired OTP code.'}, status=status.HTTP_400_BAD_REQUEST)
+            if len(new_password) < 6:
+                return Response({'detail': 'New password must be at least 6 characters long.'}, status=status.HTTP_400_BAD_REQUEST)
+            otp_obj.is_used = True
+            otp_obj.save()
+            user.set_password(new_password)
+            user.save()
+        elif current_password and new_password:
             if not user.check_password(current_password):
                 return Response({'detail': 'Current password is incorrect.'}, status=status.HTTP_400_BAD_REQUEST)
             if len(new_password) < 6:

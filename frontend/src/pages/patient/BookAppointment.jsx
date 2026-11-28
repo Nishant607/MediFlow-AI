@@ -21,6 +21,7 @@ import DoctorCard from '../../components/patient/DoctorCard';
 import SlotPicker from '../../components/patient/SlotPicker';
 import PageWrapper from '../../components/common/PageWrapper';
 import { formatDoctorName } from '../../utils/nameHelper';
+import { format12Hour } from '../../utils/timeHelper';
 
 const BookAppointment = () => {
   const { currentUser, logout } = useAuth();
@@ -334,7 +335,7 @@ const BookAppointment = () => {
                     </p>
                     <p className="flex items-center gap-2 font-mono">
                       <strong className="text-slate-500 font-normal">Date & Time:</strong>{' '}
-                      <span className="text-[#005A9C] font-semibold">{selectedDate} at {selectedTime}</span>
+                      <span className="text-[#005A9C] font-semibold">{selectedDate} at {format12Hour(selectedTime)}</span>
                     </p>
                   </div>
                   <motion.button
