@@ -2,12 +2,14 @@ from django.contrib import admin
 from django.urls import path, include
 from django.conf import settings
 from django.conf.urls.static import static
-from django.http import JsonResponse
+from django.http import JsonResponse, HttpResponse
 from apps.audit.views import HealthCheckView
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 
 def root_welcome_view(request):
+    if request.method == 'HEAD':
+        return HttpResponse(status=200)
     return JsonResponse({
         "project": "MediFlow-AI Cloud-Native Hospital System API",
         "status": "online",
