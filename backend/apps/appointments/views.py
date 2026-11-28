@@ -54,6 +54,16 @@ class AppointmentCreateView(generics.CreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
+        # Dispatch confirmation email and in-app notifications to Patient & Doctor
+        try:
+            from apps.notifications.tasks import send_appointment_booked_notification
+            try:
+                send_appointment_booked_notification.delay(appointment.id)
+            except Exception:
+                send_appointment_booked_notification(appointment.id)
+        except Exception:
+            pass
+
         return Response(
             {
                 "message": "Appointment booked successfully.",
@@ -176,6 +186,16 @@ class CancelAppointmentView(views.APIView):
             action='APPOINTMENT_CANCELLED',
             ip_address=ip
         )
+
+        # Dispatch cancellation email and in-app notifications
+        try:
+            from apps.notifications.tasks import send_appointment_cancelled_notification
+            try:
+                send_appointment_cancelled_notification.delay(appointment.id)
+            except Exception:
+                send_appointment_cancelled_notification(appointment.id)
+        except Exception:
+            pass
 
         return Response(
             {

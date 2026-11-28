@@ -23,7 +23,8 @@ import {
   CheckCircle2,
   X,
   Lock,
-  ArrowLeft
+  ArrowLeft,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { forgotPassword, resetPassword } from '../../api/authApi';
