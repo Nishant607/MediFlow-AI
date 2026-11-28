@@ -21,8 +21,9 @@ def dispatch_email(recipient_email, subject, plain_text, html_content=None, from
     resend_api_key = getattr(settings, 'RESEND_API_KEY', '') or getattr(settings, 'RESEND_KEY', '')
     if resend_api_key:
         try:
+            from_address = getattr(settings, 'RESEND_FROM_EMAIL', '') or "MediFlow Care <onboarding@resend.dev>"
             payload = {
-                "from": sender if ("@" in sender and "mediflow.ai" not in sender) else "MediFlow Care <onboarding@resend.dev>",
+                "from": from_address,
                 "to": [recipient_email],
                 "subject": subject,
                 "text": plain_text,
