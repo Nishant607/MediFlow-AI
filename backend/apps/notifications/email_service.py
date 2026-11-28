@@ -17,7 +17,35 @@ def dispatch_email(recipient_email, subject, plain_text, html_content=None, from
     """
     sender = from_email or getattr(settings, 'DEFAULT_FROM_EMAIL', 'care.mediflow@gmail.com')
 
-    # Channel 1: Resend HTTP API (Port 443 - works on Render Free Tier)
+    # Channel 1: Brevo HTTP API (Port 443 - Can send to ANY email without domain verification!)
+    brevo_api_key = getattr(settings, 'BREVO_API_KEY', '')
+    if brevo_api_key:
+        try:
+            payload = {
+                "sender": {"name": "MediFlow AI Care", "email": getattr(settings, 'EMAIL_HOST_USER', 'care.mediflow@gmail.com')},
+                "to": [{"email": recipient_email}],
+                "subject": subject,
+                "textContent": plain_text,
+            }
+            if html_content:
+                payload["htmlContent"] = html_content
+            req = urllib.request.Request(
+                "https://api.brevo.com/v3/smtp/email",
+                data=json.dumps(payload).encode('utf-8'),
+                headers={
+                    "api-key": brevo_api_key,
+                    "Content-Type": "application/json",
+                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                }
+            )
+            with urllib.request.urlopen(req, timeout=5) as resp:
+                if resp.status in (200, 201):
+                    logger.info("Email dispatched successfully via Brevo to %s", recipient_email)
+                    return True
+        except Exception as e:
+            logger.warning("Brevo HTTP API dispatch error: %s", e)
+
+    # Channel 2: Resend HTTP API (Port 443 - Sends to account owner or verified domain)
     resend_api_key = getattr(settings, 'RESEND_API_KEY', '') or getattr(settings, 'RESEND_KEY', '')
     if resend_api_key:
         try:
@@ -45,33 +73,6 @@ def dispatch_email(recipient_email, subject, plain_text, html_content=None, from
                     return True
         except Exception as e:
             logger.warning("Resend HTTP API dispatch error: %s", e)
-
-    # Channel 2: Brevo HTTP API (Port 443 - works on Render Free Tier)
-    brevo_api_key = getattr(settings, 'BREVO_API_KEY', '')
-    if brevo_api_key:
-        try:
-            payload = {
-                "sender": {"name": "MediFlow AI Care", "email": getattr(settings, 'EMAIL_HOST_USER', 'care.mediflow@gmail.com')},
-                "to": [{"email": recipient_email}],
-                "subject": subject,
-                "textContent": plain_text,
-            }
-            if html_content:
-                payload["htmlContent"] = html_content
-            req = urllib.request.Request(
-                "https://api.brevo.com/v3/smtp/email",
-                data=json.dumps(payload).encode('utf-8'),
-                headers={
-                    "api-key": brevo_api_key,
-                    "Content-Type": "application/json"
-                }
-            )
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                if resp.status in (200, 201):
-                    logger.info("Email dispatched successfully via Brevo to %s", recipient_email)
-                    return True
-        except Exception as e:
-            logger.warning("Brevo HTTP API dispatch error: %s", e)
 
     # Channel 3: Standard Django Email Backend (SMTP or Console)
     try:
