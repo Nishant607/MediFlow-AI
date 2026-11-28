@@ -67,19 +67,19 @@ const PatientSettingsPage = () => {
   // 1. Profile State
   const [firstName, setFirstName] = useState(defaultFirstName);
   const [lastName, setLastName] = useState(defaultLastName);
-  const [phone, setPhone] = useState(patientProfile.phone || '+91 98765 43210');
-  const [dob, setDob] = useState(patientProfile.date_of_birth || '1995-06-15');
-  const [gender, setGender] = useState(patientProfile.gender || 'Male');
-  const [bloodGroup, setBloodGroup] = useState('O+');
+  const [phone, setPhone] = useState(patientProfile.phone || '');
+  const [dob, setDob] = useState(patientProfile.date_of_birth || '');
+  const [gender, setGender] = useState(patientProfile.gender || '');
+  const [bloodGroup, setBloodGroup] = useState(patientProfile.blood_group || '');
 
   // 2. Emergency Contact State
-  const [emergencyName, setEmergencyName] = useState('Rahul Sharma');
-  const [emergencyRelation, setEmergencyRelation] = useState('Spouse');
-  const [emergencyPhone, setEmergencyPhone] = useState('+91 98765 01234');
+  const [emergencyName, setEmergencyName] = useState(patientProfile.emergency_contact_name || '');
+  const [emergencyRelation, setEmergencyRelation] = useState(patientProfile.emergency_contact_relation || '');
+  const [emergencyPhone, setEmergencyPhone] = useState(patientProfile.emergency_contact_phone || '');
 
   // 3. Clinical & Medical Alert Notes
-  const [allergies, setAllergies] = useState('None');
-  const [chronicConditions, setChronicConditions] = useState('None');
+  const [allergies, setAllergies] = useState(patientProfile.allergies || '');
+  const [chronicConditions, setChronicConditions] = useState(patientProfile.chronic_conditions || '');
   const [preferredLanguage, setPreferredLanguage] = useState('English');
 
   // 4. Notification Toggles
@@ -152,14 +152,32 @@ const PatientSettingsPage = () => {
       updateCurrentUser({
         full_name: updatedFullName,
         phone,
-        dob,
+        date_of_birth: dob,
         gender,
+        blood_group: bloodGroup,
+        emergency_contact_name: emergencyName,
+        emergency_contact_relation: emergencyRelation,
+        emergency_contact_phone: emergencyPhone,
+        allergies,
+        chronic_conditions: chronicConditions,
       }).catch((err) => console.error('Backend profile sync failed', err));
 
       if (currentUser && setCurrentUser) {
         setCurrentUser({
           ...currentUser,
           full_name: updatedFullName,
+          patient_profile: {
+            ...currentUser.patient_profile,
+            phone,
+            date_of_birth: dob,
+            gender,
+            blood_group: bloodGroup,
+            emergency_contact_name: emergencyName,
+            emergency_contact_relation: emergencyRelation,
+            emergency_contact_phone: emergencyPhone,
+            allergies,
+            chronic_conditions: chronicConditions,
+          },
         });
       }
       triggerToast('Patient profile & medical preferences saved successfully!');
@@ -173,15 +191,15 @@ const PatientSettingsPage = () => {
   const handleReset = () => {
     setFirstName(defaultFirstName);
     setLastName(defaultLastName);
-    setPhone(patientProfile.phone || '+91 98765 43210');
-    setDob(patientProfile.date_of_birth || '1995-06-15');
-    setGender(patientProfile.gender || 'Male');
-    setBloodGroup('O+');
-    setEmergencyName('Rahul Sharma');
-    setEmergencyRelation('Spouse');
-    setEmergencyPhone('+91 98765 01234');
-    setAllergies('None');
-    setChronicConditions('None');
+    setPhone(patientProfile.phone || '');
+    setDob(patientProfile.date_of_birth || '');
+    setGender(patientProfile.gender || '');
+    setBloodGroup(patientProfile.blood_group || '');
+    setEmergencyName(patientProfile.emergency_contact_name || '');
+    setEmergencyRelation(patientProfile.emergency_contact_relation || '');
+    setEmergencyPhone(patientProfile.emergency_contact_phone || '');
+    setAllergies(patientProfile.allergies || '');
+    setChronicConditions(patientProfile.chronic_conditions || '');
     setPreferredLanguage('English');
     setNotifAppointment(true);
     setNotifReports(true);
@@ -204,7 +222,7 @@ const PatientSettingsPage = () => {
 
   return (
     <PageWrapper className="p-4 sm:p-6 md:p-8">
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="w-full max-w-7xl mx-auto space-y-6">
 
         {/* ── Page Header ───────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
@@ -306,7 +324,7 @@ const PatientSettingsPage = () => {
                 <p className="text-xs text-slate-400 mt-0.5">{currentUser?.email || 'patient@mediflow.ai'}</p>
                 <div className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-[#005A9C] border border-blue-100">
                   <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-                  Blood Group: {bloodGroup}
+                  Blood Group: {bloodGroup || 'Not Specified'}
                 </div>
               </div>
             </div>
@@ -318,14 +336,14 @@ const PatientSettingsPage = () => {
                   <Phone className="w-4 h-4 text-slate-400" />
                   Phone
                 </span>
-                <span className="font-semibold text-slate-800">{phone}</span>
+                <span className="font-semibold text-slate-800">{phone || 'Not Provided'}</span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
                 <span className="flex items-center gap-2 text-slate-400">
                   <Calendar className="w-4 h-4 text-slate-400" />
                   DOB
                 </span>
-                <span className="font-semibold text-slate-800">{dob}</span>
+                <span className="font-semibold text-slate-800">{dob || 'Not Set'}</span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
                 <span className="flex items-center gap-2 text-slate-400">
@@ -460,6 +478,7 @@ const PatientSettingsPage = () => {
                     onChange={(e) => setGender(e.target.value)}
                     className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#007ABF] focus:ring-2 focus:ring-[#007ABF]/15 transition-all"
                   >
+                    <option value="">Select Gender</option>
                     <option value="Male">Male</option>
                     <option value="Female">Female</option>
                     <option value="Other">Other</option>
@@ -475,6 +494,7 @@ const PatientSettingsPage = () => {
                     onChange={(e) => setBloodGroup(e.target.value)}
                     className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#007ABF] focus:ring-2 focus:ring-[#007ABF]/15 transition-all font-bold text-rose-600"
                   >
+                    <option value="">Select Blood Group</option>
                     <option value="A+">A+</option>
                     <option value="A-">A-</option>
                     <option value="B+">B+</option>
@@ -522,6 +542,7 @@ const PatientSettingsPage = () => {
                     onChange={(e) => setEmergencyRelation(e.target.value)}
                     className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#007ABF] focus:ring-2 focus:ring-[#007ABF]/15 transition-all"
                   >
+                    <option value="">Select Relationship</option>
                     <option value="Spouse">Spouse</option>
                     <option value="Parent">Parent</option>
                     <option value="Sibling">Sibling</option>

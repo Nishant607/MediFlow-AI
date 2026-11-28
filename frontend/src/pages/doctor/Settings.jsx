@@ -137,7 +137,7 @@ const DoctorSettingsPage = () => {
   };
 
   // Save Doctor Profile
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
     const updatedFullName = `${firstName} ${lastName}`.trim() || 'Doctor';
 
@@ -163,12 +163,14 @@ const DoctorSettingsPage = () => {
 
     try {
       localStorage.setItem(storageKey, JSON.stringify(payload));
-      updateCurrentUser({
+      await updateCurrentUser({
         full_name: updatedFullName,
         phone,
         specialization,
+        qualification,
+        experience_years: parseInt(experience, 10) || 0,
         available_time: availableTime,
-      }).catch((err) => console.error('Backend doctor profile sync failed', err));
+      });
 
       if (currentUser && setCurrentUser) {
         setCurrentUser({
@@ -222,7 +224,7 @@ const DoctorSettingsPage = () => {
   };
 
   // Password Update
-  const handlePasswordUpdate = (e) => {
+  const handlePasswordUpdate = async (e) => {
     e.preventDefault();
     if (!currentPassword || !newPassword || !confirmPassword) {
       setPasswordMsg({ type: 'error', text: 'Please fill out all password fields.' });
@@ -236,18 +238,27 @@ const DoctorSettingsPage = () => {
       setPasswordMsg({ type: 'error', text: 'New passwords do not match.' });
       return;
     }
-    setPasswordMsg({ type: 'success', text: 'Password credentials validated and updated securely.' });
-    setCurrentPassword('');
-    setNewPassword('');
-    setConfirmPassword('');
-    setTimeout(() => setPasswordMsg({ type: '', text: '' }), 4000);
+    try {
+      await updateCurrentUser({
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      setPasswordMsg({ type: 'success', text: 'Password credentials validated and updated securely in database.' });
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      setTimeout(() => setPasswordMsg({ type: '', text: '' }), 4000);
+    } catch (err) {
+      const errDetail = err.response?.data?.detail || 'Failed to update password. Please check your current password.';
+      setPasswordMsg({ type: 'error', text: errDetail });
+    }
   };
 
   const initials = `${(firstName || 'D')[0] || 'D'}${(lastName || '')[0] || ''}`.toUpperCase();
 
   return (
     <DoctorLayout>
-      <div className="p-4 sm:p-6 lg:p-8 max-w-6xl mx-auto space-y-6">
+      <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
         {/* ── Page Header ───────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">

@@ -243,3 +243,48 @@ def test_patient_registration_throttling_blocks_excessive_attempts(api_client, d
         last_status = response.status_code
 
     assert last_status == status.HTTP_429_TOO_MANY_REQUESTS
+
+
+@pytest.mark.django_db
+def test_forgot_and_reset_password_flow(api_client):
+    from apps.users.models import PasswordResetOTP
+    user = User.objects.create_user(
+        email='reset_test@example.com',
+        password='OldPassword123!',
+        full_name='Reset Tester',
+        role='patient'
+    )
+
+    # 1. Request OTP
+    res1 = api_client.post('/api/auth/forgot-password/', {'email': 'reset_test@example.com'})
+    assert res1.status_code == status.HTTP_200_OK
+    assert 'verification code' in res1.data['message'].lower()
+
+    otp_obj = PasswordResetOTP.objects.filter(user=user, is_used=False).first()
+    assert otp_obj is not None
+    assert len(otp_obj.otp_code) == 6
+
+    # 2. Reset password with wrong OTP
+    res2 = api_client.post('/api/auth/reset-password/', {
+        'email': 'reset_test@example.com',
+        'otp': '000000',
+        'new_password': 'NewPassword123!',
+        'confirm_password': 'NewPassword123!'
+    })
+    assert res2.status_code == status.HTTP_400_BAD_REQUEST
+
+    # 3. Reset password with valid OTP
+    res3 = api_client.post('/api/auth/reset-password/', {
+        'email': 'reset_test@example.com',
+        'otp': otp_obj.otp_code,
+        'new_password': 'NewPassword123!',
+        'confirm_password': 'NewPassword123!'
+    })
+    assert res3.status_code == status.HTTP_200_OK
+
+    # 4. Login with new password
+    res4 = api_client.post('/api/auth/login/', {
+        'email': 'reset_test@example.com',
+        'password': 'NewPassword123!'
+    })
+    assert res4.status_code == status.HTTP_200_OK

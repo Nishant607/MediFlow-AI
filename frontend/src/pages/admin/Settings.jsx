@@ -25,6 +25,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { updateCurrentUser } from '../../api/authApi';
 import AdminLayout from '../../components/admin/AdminLayout';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
 
@@ -153,6 +154,9 @@ const AdminSettingsPage = () => {
 
     try {
       localStorage.setItem(storageKey, JSON.stringify(payload));
+      updateCurrentUser({ full_name: updatedFullName }).catch((err) =>
+        console.error('Admin name sync failed', err)
+      );
       if (currentUser && setCurrentUser) {
         setCurrentUser({
           ...currentUser,
@@ -203,7 +207,7 @@ const AdminSettingsPage = () => {
 
   return (
     <AdminLayout>
-      <div className="p-4 sm:p-6 lg:p-8 space-y-6 max-w-[1400px]">
+      <div className="w-full max-w-7xl mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
 
         {/* ── Page Header ───────────────────────────────────── */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">

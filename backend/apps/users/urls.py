@@ -5,7 +5,9 @@ from apps.users.views import (
     DoctorRegisterView,
     CustomTokenObtainPairView,
     UserMeView,
-    AdminStatsView
+    AdminStatsView,
+    ForgotPasswordView,
+    ResetPasswordView
 )
 
 urlpatterns = [
@@ -15,4 +17,6 @@ urlpatterns = [
     path('refresh/', TokenRefreshView.as_view(), name='token-refresh'),
     path('me/', UserMeView.as_view(), name='user-me'),
     path('admin/stats/', AdminStatsView.as_view(), name='admin-stats'),
+    path('forgot-password/', ForgotPasswordView.as_view(), name='forgot-password'),
+    path('reset-password/', ResetPasswordView.as_view(), name='reset-password'),
 ]

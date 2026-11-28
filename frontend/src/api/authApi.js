@@ -34,3 +34,13 @@ export const getDepartments = async () => {
   const response = await axiosClient.get('/departments/');
   return response.data;
 };
+
+export const forgotPassword = async (email) => {
+  const response = await axiosClient.post('/auth/forgot-password/', { email });
+  return response.data;
+};
+
+export const resetPassword = async (payload) => {
+  const response = await axiosClient.post('/auth/reset-password/', payload);
+  return response.data;
+};

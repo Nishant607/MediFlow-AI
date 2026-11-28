@@ -380,3 +380,23 @@ def test_doctor_patient_count_returns_distinct_patients(approved_doctor, patient
     response = client.get('/api/appointments/my-patient-count/')
     assert response.status_code == status.HTTP_200_OK
     assert response.data['total_patients_seen'] == 1
+
+
+@pytest.mark.django_db
+def test_doctor_custom_schedule_and_working_hours(approved_doctor):
+    approved_doctor.available_time = 'Mon-Fri, 10AM-6PM'
+    approved_doctor.save()
+
+    next_friday = get_next_weekday(4) # Friday
+    res_fri = get_available_slots(approved_doctor, next_friday)
+    assert res_fri['is_closed'] is False
+    slot_times = [s['time'] for s in res_fri['available_slots']]
+    assert '09:00' not in slot_times
+    assert '09:30' not in slot_times
+    assert '10:00' in slot_times
+    assert '17:30' in slot_times
+
+    next_saturday = get_next_weekday(5) # Saturday
+    res_sat = get_available_slots(approved_doctor, next_saturday)
+    assert res_sat['is_closed'] is True
+    assert 'not available' in res_sat['message'].lower()

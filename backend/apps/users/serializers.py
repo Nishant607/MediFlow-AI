@@ -16,7 +16,18 @@ class DepartmentSerializer(serializers.ModelSerializer):
 class PatientProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = PatientProfile
-        fields = ('id', 'date_of_birth', 'gender', 'phone')
+        fields = (
+            'id',
+            'date_of_birth',
+            'gender',
+            'phone',
+            'blood_group',
+            'emergency_contact_name',
+            'emergency_contact_phone',
+            'emergency_contact_relation',
+            'allergies',
+            'chronic_conditions',
+        )
 
 
 class DoctorProfileSerializer(serializers.ModelSerializer):

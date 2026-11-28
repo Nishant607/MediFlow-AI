@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -43,6 +43,23 @@ const BookAppointment = () => {
   const [fetchingSlots, setFetchingSlots] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+
+  const step2DateRef = useRef(null);
+  const step3ConfirmRef = useRef(null);
+
+  const handleSelectDoctor = (doctor) => {
+    setSelectedDoctor(doctor);
+    setTimeout(() => {
+      step2DateRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 150);
+  };
+
+  const handleSelectSlot = (time) => {
+    setSelectedTime(time);
+    setTimeout(() => {
+      step3ConfirmRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 150);
+  };
 
   // Fetch departments on mount
   useEffect(() => {
@@ -220,7 +237,7 @@ const BookAppointment = () => {
                     key={doc.id}
                     doctor={doc}
                     isSelected={selectedDoctor?.id === doc.id}
-                    onSelect={(doctor) => setSelectedDoctor(doctor)}
+                    onSelect={handleSelectDoctor}
                   />
                 ))}
               </div>
@@ -231,6 +248,7 @@ const BookAppointment = () => {
           <AnimatePresence>
             {selectedDoctor && (
               <motion.div
+                ref={step2DateRef}
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 10 }}
@@ -267,7 +285,7 @@ const BookAppointment = () => {
                   <SlotPicker
                     slots={slotsData.available_slots || []}
                     selectedSlot={selectedTime}
-                    onSelectSlot={(time) => setSelectedTime(time)}
+                    onSelectSlot={handleSelectSlot}
                     isClosed={slotsData.is_closed}
                     message={slotsData.message}
                   />
@@ -280,6 +298,7 @@ const BookAppointment = () => {
           <AnimatePresence>
             {selectedDoctor && selectedTime && (
               <motion.div
+                ref={step3ConfirmRef}
                 initial={{ opacity: 0, y: 15 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 10 }}
