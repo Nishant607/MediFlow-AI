@@ -286,23 +286,16 @@ class ForgotPasswordView(views.APIView):
                 f'</html>'
             )
             from apps.notifications.email_service import dispatch_email
-            email_sent = dispatch_email(
+            dispatch_email(
                 recipient_email=user.email,
                 subject=subject,
                 plain_text=plain_message,
                 html_content=html_message
             )
 
-            resp_payload = {
+            return Response({
                 'message': 'A 6-digit verification code has been sent to your registered email address.'
-            }
-            # If email delivery fails (e.g. Render Free Tier blocks outbound SMTP port 587) or console backend,
-            # provide dev_otp so the user is never stuck and can complete password reset smoothly!
-            if not email_sent or getattr(settings, 'EMAIL_BACKEND', '').endswith('console.EmailBackend'):
-                resp_payload['dev_otp'] = otp_code
-                resp_payload['hint'] = f"Verification Code: {otp_code}"
-
-            return Response(resp_payload, status=status.HTTP_200_OK)
+            }, status=status.HTTP_200_OK)
         except Exception as e:
             import traceback
             tb = traceback.format_exc()

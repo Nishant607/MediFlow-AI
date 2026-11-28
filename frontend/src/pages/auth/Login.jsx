@@ -49,12 +49,10 @@ const Login = () => {
   const [forgotLoading, setForgotLoading] = useState(false);
   const [forgotError, setForgotError] = useState('');
   const [forgotSuccess, setForgotSuccess] = useState('');
-  const [devOtp, setDevOtp] = useState('');
 
   const handleOpenForgot = () => {
     setForgotEmail(email || '');
     setForgotOtp('');
-    setDevOtp('');
     setForgotNewPass('');
     setForgotConfirmPass('');
     setForgotError('');
@@ -75,9 +73,6 @@ const Login = () => {
     try {
       const res = await forgotPassword(forgotEmail);
       setForgotSuccess(res.message || 'Verification code sent to your email.');
-      if (res.dev_otp) {
-        setDevOtp(res.dev_otp);
-      }
       setForgotStep(2);
     } catch (err) {
       setForgotError(err.response?.data?.detail || 'Failed to send verification code. Please try again.');
@@ -487,29 +482,12 @@ const Login = () => {
                 </form>
               ) : (
                 <form onSubmit={handleResetPassword} className="space-y-4">
-                  {devOtp && (
-                    <div className="bg-sky-50 border border-sky-200 text-sky-900 p-3 rounded-2xl text-xs space-y-1 mb-2">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold flex items-center gap-1.5 text-sky-700">
-                          <Sparkles className="w-3.5 h-3.5 text-[#0098A6]" />
-                          Your Verification Code:
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => setForgotOtp(devOtp)}
-                          className="text-[11px] font-bold text-[#0098A6] hover:underline bg-white px-2.5 py-1 rounded-lg border border-sky-200 shadow-xs"
-                        >
-                          Auto-Fill Code
-                        </button>
-                      </div>
-                      <p className="font-mono font-extrabold text-lg text-slate-900 tracking-widest">
-                        {devOtp}
-                      </p>
-                      <p className="text-[10px] text-slate-500">
-                        (Live code for immediate local testing &amp; terminal logs)
-                      </p>
-                    </div>
-                  )}
+                  <div className="bg-sky-50/80 border border-sky-200/80 text-sky-900 p-3.5 rounded-2xl text-xs flex items-start gap-2.5 mb-3">
+                    <Mail className="w-4 h-4 text-[#0098A6] shrink-0 mt-0.5" />
+                    <p className="leading-relaxed">
+                      We have sent a 6-digit verification code to <strong className="text-slate-900">{forgotEmail}</strong>. Please check your Gmail Inbox (or Spam folder) and enter it below.
+                    </p>
+                  </div>
 
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
