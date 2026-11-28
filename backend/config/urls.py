@@ -47,7 +47,8 @@ def system_test_email_view(request):
             data=json.dumps(payload).encode('utf-8'),
             headers={
                 "Authorization": f"Bearer {resend_api_key}",
-                "Content-Type": "application/json"
+                "Content-Type": "application/json",
+                "User-Agent": "MediFlowAI-Backend/1.0"
             }
         )
         with urllib.request.urlopen(req, timeout=10) as resp:
