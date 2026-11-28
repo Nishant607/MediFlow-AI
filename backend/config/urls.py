@@ -19,10 +19,20 @@ def root_welcome_view(request):
     })
 
 
+def system_migrate_view(request):
+    try:
+        from django.core.management import call_command
+        call_command('migrate', interactive=False)
+        return JsonResponse({"status": "ok", "message": "All pending database migrations executed successfully."})
+    except Exception as e:
+        return JsonResponse({"status": "error", "detail": str(e)}, status=500)
+
+
 urlpatterns = [
     path('', root_welcome_view, name='root-welcome'),
     path('admin/', admin.site.urls),
     path('api/health/', HealthCheckView.as_view(), name='health-check'),
+    path('api/system/migrate/', system_migrate_view, name='system-migrate'),
     path('api/schema/', SpectacularAPIView.as_view(), name='schema'),
     path('api/docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('api/auth/', include('apps.users.urls')),
