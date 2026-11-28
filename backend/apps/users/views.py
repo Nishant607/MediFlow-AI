@@ -219,17 +219,33 @@ class ForgotPasswordView(views.APIView):
                 'message': 'If this email is registered, a 6-digit verification code has been sent.'
             }, status=status.HTTP_200_OK)
 
-        # Invalidate previous unexpired OTPs
-        PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
-
+        # Generate secure 6-digit OTP code
         otp_code = f"{secrets.randbelow(900000) + 100000}"
         expires_at = timezone.now() + timedelta(minutes=10)
 
-        PasswordResetOTP.objects.create(
-            user=user,
-            otp_code=otp_code,
-            expires_at=expires_at
-        )
+        # Invalidate previous unexpired OTPs and create new record with auto-migration fallback
+        try:
+            PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+            PasswordResetOTP.objects.create(
+                user=user,
+                otp_code=otp_code,
+                expires_at=expires_at
+            )
+        except Exception as db_err:
+            import logging
+            logging.getLogger(__name__).warning("OTP table lookup error, running migrations: %s", db_err)
+            try:
+                from django.core.management import call_command
+                call_command('migrate', interactive=False)
+                PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
+                PasswordResetOTP.objects.create(
+                    user=user,
+                    otp_code=otp_code,
+                    expires_at=expires_at
+                )
+            except Exception as e2:
+                logging.getLogger(__name__).exception("Failed to create OTP record: %s", e2)
+                return Response({'detail': 'Database service error. Please try again in 30 seconds.'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         # Send email with OTP code
         subject = 'MediFlow AI — Password Reset Verification Code'
@@ -313,11 +329,23 @@ class ResetPasswordView(views.APIView):
         if not user:
             return Response({'detail': 'Invalid email or verification code.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        otp_record = PasswordResetOTP.objects.filter(
-            user=user,
-            otp_code=otp,
-            is_used=False
-        ).order_by('-created_at').first()
+        try:
+            otp_record = PasswordResetOTP.objects.filter(
+                user=user,
+                otp_code=otp,
+                is_used=False
+            ).order_by('-created_at').first()
+        except Exception:
+            try:
+                from django.core.management import call_command
+                call_command('migrate', interactive=False)
+                otp_record = PasswordResetOTP.objects.filter(
+                    user=user,
+                    otp_code=otp,
+                    is_used=False
+                ).order_by('-created_at').first()
+            except Exception:
+                otp_record = None
 
         if not otp_record or not otp_record.is_valid():
             return Response({'detail': 'Invalid or expired verification code. Please request a new one.'}, status=status.HTTP_400_BAD_REQUEST)
