@@ -216,7 +216,7 @@ class ForgotPasswordView(views.APIView):
 
         # Send email with OTP code
         subject = 'MediFlow AI — Password Reset Verification Code'
-        message = (
+        plain_message = (
             f"Hello {user.full_name or 'User'},\n\n"
             f"You have requested to reset your password for your MediFlow AI account.\n\n"
             f"Your 6-digit verification code is:\n"
@@ -226,12 +226,38 @@ class ForgotPasswordView(views.APIView):
             f"Warm regards,\n"
             f"MediFlow AI Clinical Team"
         )
+        html_message = (
+            f'<!DOCTYPE html>'
+            f'<html>'
+            f'<body style="font-family:\'Segoe UI\',Helvetica,Arial,sans-serif;background-color:#f8fafc;margin:0;padding:24px;color:#1e293b;">'
+            f'<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">'
+            f'  <div style="background:linear-gradient(135deg,#0098A6,#0284c7);padding:24px;text-align:center;color:#ffffff;">'
+            f'    <h1 style="margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">MediFlow AI</h1>'
+            f'    <p style="margin:4px 0 0;font-size:12px;opacity:0.9;">Clinical Healthcare Platform</p>'
+            f'  </div>'
+            f'  <div style="padding:28px 24px;">'
+            f'    <p style="font-size:14px;margin-top:0;">Hello <strong>{user.full_name or "User"}</strong>,</p>'
+            f'    <p style="font-size:13px;color:#475569;line-height:1.5;">You requested to reset your password for your MediFlow account. Use the 6-digit code below to set your new password:</p>'
+            f'    <div style="background:#f0fdfa;border:2px dashed #0098A6;border-radius:12px;padding:16px;text-align:center;margin:20px 0;">'
+            f'      <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#0098A6;letter-spacing:1px;margin-bottom:6px;">Verification Code</div>'
+            f'      <div style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#0f766e;">{otp_code}</div>'
+            f'    </div>'
+            f'    <p style="font-size:12px;color:#64748b;margin-bottom:0;">This code will expire in <strong>10 minutes</strong>. If you did not request this reset, you can safely ignore this email.</p>'
+            f'  </div>'
+            f'  <div style="background:#f1f5f9;padding:14px 24px;text-align:center;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;">'
+            f'    &copy; MediFlow AI Clinical Systems &bull; 24/7 Healthcare'
+            f'  </div>'
+            f'</div>'
+            f'</body>'
+            f'</html>'
+        )
         try:
             send_mail(
                 subject=subject,
-                message=message,
+                message=plain_message,
                 from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'noreply@mediflow.ai'),
                 recipient_list=[user.email],
+                html_message=html_message,
                 fail_silently=False
             )
         except Exception as mail_err:
@@ -241,7 +267,7 @@ class ForgotPasswordView(views.APIView):
         resp_payload = {
             'message': 'A 6-digit verification code has been sent to your registered email address.'
         }
-        if getattr(settings, 'DEBUG', False) or getattr(settings, 'EMAIL_BACKEND', '').endswith('console.EmailBackend'):
+        if getattr(settings, 'EMAIL_BACKEND', '').endswith('console.EmailBackend'):
             resp_payload['dev_otp'] = otp_code
             resp_payload['hint'] = f"Verification Code: {otp_code} (Console/Dev mode)"
 
