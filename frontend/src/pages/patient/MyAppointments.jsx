@@ -24,7 +24,12 @@ const MyAppointments = () => {
       const data = await getMyAppointments(filter);
       setAppointments(Array.isArray(data) ? data : data.results || []);
     } catch (err) {
-      setError('Failed to fetch appointments.');
+      if (err.response?.status === 403) {
+        setError('Session mismatch: You are currently signed in with a Doctor or Staff account. Please sign in with your Patient account to view your personal appointments.');
+      } else {
+        const detail = err.response?.data?.detail;
+        setError(detail || 'Failed to fetch appointments. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -93,10 +98,20 @@ const MyAppointments = () => {
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-2xl text-xs sm:text-sm flex items-center gap-2.5"
+            className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-2xl text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{error}</span>
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>{error}</span>
+            </div>
+            {error.includes('Session mismatch') && (
+              <button
+                onClick={() => { logout(); window.location.href = '/login'; }}
+                className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 self-start sm:self-auto"
+              >
+                Sign In as Patient
+              </button>
+            )}
           </motion.div>
         )}
 

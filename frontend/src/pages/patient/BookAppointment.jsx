@@ -148,8 +148,12 @@ const BookAppointment = () => {
         navigate('/patient/appointments');
       }, 1500);
     } catch (err) {
-      const errMsg = err.response?.data?.detail || err.response?.data?.non_field_errors?.[0] || 'Failed to book appointment.';
-      setError(errMsg);
+      if (err.response?.status === 403) {
+        setError('Session mismatch: You are currently signed in with a Doctor or Staff account. Please sign in with your Patient account to book appointments.');
+      } else {
+        const errMsg = err.response?.data?.detail || err.response?.data?.non_field_errors?.[0] || 'Failed to book appointment.';
+        setError(errMsg);
+      }
     } finally {
       setLoading(false);
     }
@@ -182,10 +186,21 @@ const BookAppointment = () => {
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl text-xs sm:text-sm flex items-center gap-2.5"
+            className="bg-rose-50 border border-rose-200 text-rose-700 p-4 rounded-xl text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
-            <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
-            <span>{error}</span>
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="w-4 h-4 text-rose-500 shrink-0" />
+              <span>{error}</span>
+            </div>
+            {error.includes('Session mismatch') && (
+              <button
+                type="button"
+                onClick={() => { logout(); window.location.href = '/login'; }}
+                className="bg-rose-600 hover:bg-rose-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 self-start sm:self-auto"
+              >
+                Sign In as Patient
+              </button>
+            )}
           </motion.div>
         )}
 

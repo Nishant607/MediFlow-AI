@@ -26,23 +26,47 @@ export const AuthProvider = ({ children }) => {
     };
   }, []);
 
-  // Fetch current user if token exists on initial app load
+  // Fetch current user if token exists on initial app load or on storage change
+  const refreshUserSession = async () => {
+    const token = localStorage.getItem('access_token');
+    if (token) {
+      try {
+        const user = await getCurrentUserApi();
+        setCurrentUser(user);
+        setRole(user.role);
+        setAccessToken(token);
+        setRefreshToken(localStorage.getItem('refresh_token'));
+        return user;
+      } catch (error) {
+        console.error('Session restoration failed:', error);
+        logout();
+        return null;
+      }
+    } else {
+      setCurrentUser(null);
+      setRole(null);
+      setAccessToken(null);
+      setRefreshToken(null);
+      return null;
+    }
+  };
+
   useEffect(() => {
     const initAuth = async () => {
-      const token = localStorage.getItem('access_token');
-      if (token) {
-        try {
-          const user = await getCurrentUserApi();
-          setCurrentUser(user);
-          setRole(user.role);
-        } catch (error) {
-          console.error('Session restoration failed:', error);
-          logout();
-        }
-      }
+      await refreshUserSession();
       setIsLoading(false);
     };
     initAuth();
+
+    // Cross-tab synchronization listener
+    const handleStorageChange = (e) => {
+      if (e.key === 'access_token' || e.key === 'refresh_token' || e.key === null) {
+        refreshUserSession();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
   }, []);
 
   const login = async (email, password) => {
@@ -85,7 +109,8 @@ export const AuthProvider = ({ children }) => {
         isLoading,
         login,
         logout,
-        setCurrentUser
+        setCurrentUser,
+        refreshUserSession
       }}
     >
       {children}

@@ -1,5 +1,6 @@
 from datetime import datetime
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, status, views
@@ -88,8 +89,8 @@ class MyAppointmentsView(generics.ListAPIView):
             # Upcoming: date in future OR (date is today AND status=SCHEDULED)
             queryset = queryset.filter(status='SCHEDULED', appointment_date__gte=today)
         elif filter_param == 'past':
-            # Past: date in past OR status != SCHEDULED
-            queryset = queryset.filter(appointment_date__lt=today) | queryset.exclude(status='SCHEDULED')
+            # Past: date in past OR status != SCHEDULED (COMPLETED, CANCELLED, etc.)
+            queryset = queryset.filter(Q(appointment_date__lt=today) | ~Q(status='SCHEDULED'))
 
         return queryset.order_by('-appointment_date', '-appointment_time')
 
