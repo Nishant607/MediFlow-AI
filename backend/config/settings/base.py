@@ -218,6 +218,9 @@ EMAIL_HOST = env('EMAIL_HOST', default='')
 EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=4)
 RESEND_API_KEY = env('RESEND_API_KEY', default='')
 BREVO_API_KEY = env('BREVO_API_KEY', default='')
+BREVO_SENDER_EMAIL = env('BREVO_SENDER_EMAIL', default='care.mediflow@gmail.com')
+BREVO_SENDER_NAME = env('BREVO_SENDER_NAME', default='MediFlow AI Care')
+EMAIL_HOST_USER = env('EMAIL_HOST_USER', default='care.mediflow@gmail.com')
 
 if EMAIL_HOST:
     EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'

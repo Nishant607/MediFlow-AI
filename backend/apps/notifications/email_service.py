@@ -17,12 +17,14 @@ def dispatch_email(recipient_email, subject, plain_text, html_content=None, from
     """
     sender = from_email or getattr(settings, 'DEFAULT_FROM_EMAIL', 'care.mediflow@gmail.com')
 
-    # Channel 1: Brevo HTTP API (Port 443 - Can send to ANY email without domain verification!)
+    # Channel 1: Brevo HTTP API (Port 443 - Can send to ANY email without custom domain verification!)
     brevo_api_key = getattr(settings, 'BREVO_API_KEY', '')
     if brevo_api_key:
         try:
+            sender_email = getattr(settings, 'BREVO_SENDER_EMAIL', '') or getattr(settings, 'EMAIL_HOST_USER', '') or 'care.mediflow@gmail.com'
+            sender_name = getattr(settings, 'BREVO_SENDER_NAME', 'MediFlow AI Care')
             payload = {
-                "sender": {"name": "MediFlow AI Care", "email": getattr(settings, 'EMAIL_HOST_USER', 'care.mediflow@gmail.com')},
+                "sender": {"name": sender_name, "email": sender_email},
                 "to": [{"email": recipient_email}],
                 "subject": subject,
                 "textContent": plain_text,
@@ -34,6 +36,7 @@ def dispatch_email(recipient_email, subject, plain_text, html_content=None, from
                 data=json.dumps(payload).encode('utf-8'),
                 headers={
                     "api-key": brevo_api_key,
+                    "Accept": "application/json",
                     "Content-Type": "application/json",
                     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
                 }
@@ -42,6 +45,12 @@ def dispatch_email(recipient_email, subject, plain_text, html_content=None, from
                 if resp.status in (200, 201):
                     logger.info("Email dispatched successfully via Brevo to %s", recipient_email)
                     return True
+        except urllib.error.HTTPError as http_err:
+            try:
+                err_body = http_err.read().decode('utf-8')
+            except Exception:
+                err_body = str(http_err)
+            logger.warning("Brevo HTTP API dispatch HTTP %s: %s", http_err.code, err_body)
         except Exception as e:
             logger.warning("Brevo HTTP API dispatch error: %s", e)
 
