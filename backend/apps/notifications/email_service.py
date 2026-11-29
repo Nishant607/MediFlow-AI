@@ -54,36 +54,7 @@ def dispatch_email(recipient_email, subject, plain_text, html_content=None, from
         except Exception as e:
             logger.warning("Brevo HTTP API dispatch error: %s", e)
 
-    # Channel 2: Resend HTTP API (Port 443 - Sends to account owner or verified domain)
-    resend_api_key = getattr(settings, 'RESEND_API_KEY', '') or getattr(settings, 'RESEND_KEY', '')
-    if resend_api_key:
-        try:
-            from_address = getattr(settings, 'RESEND_FROM_EMAIL', '') or "MediFlow Care <onboarding@resend.dev>"
-            payload = {
-                "from": from_address,
-                "to": [recipient_email],
-                "subject": subject,
-                "text": plain_text,
-            }
-            if html_content:
-                payload["html"] = html_content
-            req = urllib.request.Request(
-                "https://api.resend.com/emails",
-                data=json.dumps(payload).encode('utf-8'),
-                headers={
-                    "Authorization": f"Bearer {resend_api_key}",
-                    "Content-Type": "application/json",
-                    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-                }
-            )
-            with urllib.request.urlopen(req, timeout=5) as resp:
-                if resp.status in (200, 201):
-                    logger.info("Email dispatched successfully via Resend to %s", recipient_email)
-                    return True
-        except Exception as e:
-            logger.warning("Resend HTTP API dispatch error: %s", e)
-
-    # Channel 3: Standard Django Email Backend (SMTP or Console)
+    # Channel 2: Standard Django Email Backend (SMTP or Console for local development)
     try:
         send_mail(
             subject=subject,

@@ -216,7 +216,6 @@ DEFAULT_FROM_EMAIL = 'noreply@hospitalai.local'
 # When EMAIL_HOST is blank (default), the console backend above stays in effect (zero cost).
 EMAIL_HOST = env('EMAIL_HOST', default='')
 EMAIL_TIMEOUT = env.int('EMAIL_TIMEOUT', default=4)
-RESEND_API_KEY = env('RESEND_API_KEY', default='')
 BREVO_API_KEY = env('BREVO_API_KEY', default='')
 BREVO_SENDER_EMAIL = env('BREVO_SENDER_EMAIL', default='care.mediflow@gmail.com')
 BREVO_SENDER_NAME = env('BREVO_SENDER_NAME', default='MediFlow AI Care')
