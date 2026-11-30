@@ -99,6 +99,7 @@ const DoctorDashboard = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [actionMessage, setActionMessage] = useState('');
+  const [cancellingId, setCancellingId] = useState(null);
 
   const fetchSchedule = async () => {
     if (!isApproved) return;
@@ -132,15 +133,34 @@ const DoctorDashboard = () => {
     fetchPatientCount();
   }, [isApproved]);
 
+  useEffect(() => {
+    const handleCancelled = (e) => {
+      if (e.detail?.id) {
+        setAppointments((prev) =>
+          prev.map((a) => (a.id === e.detail.id ? { ...a, status: 'CANCELLED' } : a))
+        );
+      }
+    };
+    window.addEventListener('appointment-cancelled', handleCancelled);
+    return () => window.removeEventListener('appointment-cancelled', handleCancelled);
+  }, []);
+
   const handleCancelAppointment = async (id) => {
     if (!window.confirm('Are you sure you want to cancel this patient appointment?')) return;
+    setCancellingId(id);
     try {
       await cancelAppointment(id);
-      setActionMessage('Appointment cancelled.');
-      fetchSchedule();
-      setTimeout(() => setActionMessage(''), 3000);
+      // Optimistic update: mark cancelled immediately in current list
+      setAppointments((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, status: 'CANCELLED' } : a))
+      );
+      setActionMessage('Appointment cancelled successfully.');
+      window.dispatchEvent(new CustomEvent('appointment-cancelled', { detail: { id } }));
+      setTimeout(() => setActionMessage(''), 3500);
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to cancel appointment.');
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -492,6 +512,7 @@ const DoctorDashboard = () => {
                         key={appt.id}
                         appointment={appt}
                         isDoctorView={true}
+                        isCancelling={cancellingId === appt.id}
                         onCancel={handleCancelAppointment}
                         onStartConsultation={(selectedAppt) =>
                           setActiveConsultationAppointment(selectedAppt)

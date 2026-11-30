@@ -27,6 +27,20 @@ const NotificationBell = () => {
 
   useEffect(() => {
     fetchNotifications();
+
+    const handleRefresh = () => {
+      fetchNotifications();
+    };
+
+    window.addEventListener('appointment-cancelled', handleRefresh);
+    window.addEventListener('appointment-booked', handleRefresh);
+    window.addEventListener('notifications-updated', handleRefresh);
+
+    return () => {
+      window.removeEventListener('appointment-cancelled', handleRefresh);
+      window.removeEventListener('appointment-booked', handleRefresh);
+      window.removeEventListener('notifications-updated', handleRefresh);
+    };
   }, []);
 
   // Close dropdown on click outside
@@ -79,7 +93,10 @@ const NotificationBell = () => {
       <motion.button
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={() => {
+          if (!isOpen) fetchNotifications();
+          setIsOpen(!isOpen);
+        }}
         className="relative p-2.5 text-slate-600 hover:text-[#005A9C] bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-all focus:outline-none shadow-sm"
         title="Notifications"
       >
@@ -124,7 +141,10 @@ const NotificationBell = () => {
               )}
             </div>
 
-            <div className="max-h-84 overflow-y-auto divide-y divide-slate-100">
+            <div
+              className="max-h-[360px] sm:max-h-[420px] overflow-y-auto divide-y divide-slate-100 overscroll-contain"
+              style={{ maxHeight: '380px', overflowY: 'auto' }}
+            >
               {loading ? (
                 <div className="p-8 text-center text-xs text-slate-400 flex flex-col items-center gap-2">
                   <div className="w-5 h-5 border-2 border-[#005A9C]/30 border-t-[#005A9C] rounded-full animate-spin" />

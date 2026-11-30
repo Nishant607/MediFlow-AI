@@ -1,11 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Calendar, Clock, Stethoscope, User, Play, XCircle, FileText } from 'lucide-react';
+import { Calendar, Clock, Stethoscope, User, Play, XCircle, FileText, Loader2 } from 'lucide-react';
 import Badge from '../common/Badge';
 import { formatDoctorName } from '../../utils/nameHelper';
 import { format12Hour } from '../../utils/timeHelper';
 
-const AppointmentCard = ({ appointment, onCancel, isDoctorView = false, onStartConsultation }) => {
+const AppointmentCard = ({ appointment, onCancel, isDoctorView = false, onStartConsultation, isCancelling = false }) => {
   const doctorName = appointment.doctor_detail?.user_full_name || appointment.doctor_name || 'Doctor';
   const departmentName = appointment.doctor_detail?.department_name || 'General';
   const patientName = appointment.patient_detail?.user_full_name || appointment.patient_name || 'Patient';
@@ -95,14 +95,28 @@ const AppointmentCard = ({ appointment, onCancel, isDoctorView = false, onStartC
           )}
           {onCancel && (
             <motion.button
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
+              whileHover={{ scale: isCancelling ? 1 : 1.02 }}
+              whileTap={{ scale: isCancelling ? 1 : 0.97 }}
               type="button"
+              disabled={isCancelling}
               onClick={() => onCancel(appointment.id)}
-              className="bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5"
+              className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition-all flex items-center gap-1.5 ${
+                isCancelling
+                  ? 'bg-rose-100/70 text-rose-400 border border-rose-200 cursor-not-allowed'
+                  : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+              }`}
             >
-              <XCircle className="w-3.5 h-3.5" />
-              Cancel Appointment
+              {isCancelling ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                  <span>Cancelling...</span>
+                </>
+              ) : (
+                <>
+                  <XCircle className="w-3.5 h-3.5" />
+                  <span>Cancel Appointment</span>
+                </>
+              )}
             </motion.button>
           )}
         </div>

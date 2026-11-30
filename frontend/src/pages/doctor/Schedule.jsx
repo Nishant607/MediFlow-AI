@@ -7,6 +7,7 @@ import {
   Clock,
   FileText,
   AlertCircle,
+  Loader2,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { getDoctorSchedule, cancelAppointment } from '../../api/appointmentsApi';
@@ -62,6 +63,7 @@ const DoctorSchedulePage = () => {
   const [selectedDate, setSelectedDate] = useState(getTodayString());
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [cancellingId, setCancellingId] = useState(null);
   const [error, setError] = useState('');
   const [actionMsg, setActionMsg] = useState('');
 
@@ -88,13 +90,21 @@ const DoctorSchedulePage = () => {
 
   const handleCancel = async (id) => {
     if (!window.confirm('Are you sure you want to cancel this appointment?')) return;
+    setCancellingId(id);
+    setError('');
     try {
       await cancelAppointment(id);
       setActionMsg('Appointment cancelled successfully.');
-      fetchSchedule();
-      setTimeout(() => setActionMsg(''), 3000);
+      // Real-time optimistic status update without full skeleton wipe
+      setAppointments((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, status: 'CANCELLED' } : a))
+      );
+      window.dispatchEvent(new CustomEvent('appointment-cancelled', { detail: { id } }));
+      setTimeout(() => setActionMsg(''), 4000);
     } catch (err) {
       setError(err.response?.data?.detail || 'Failed to cancel appointment.');
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -331,10 +341,23 @@ const DoctorSchedulePage = () => {
                     {!isCancelled && (
                       <div className="pt-1">
                         <button
+                          type="button"
+                          disabled={cancellingId === appt.id}
                           onClick={() => handleCancel(appt.id)}
-                          className="text-xs font-semibold text-rose-600 border border-rose-200 hover:bg-rose-50 px-3 py-1.5 rounded-xl transition-colors"
+                          className={`text-xs font-semibold px-3 py-1.5 rounded-xl border transition-all inline-flex items-center gap-1.5 ${
+                            cancellingId === appt.id
+                              ? 'bg-rose-100 text-rose-400 border-rose-200 cursor-not-allowed'
+                              : 'text-rose-600 border-rose-200 hover:bg-rose-50'
+                          }`}
                         >
-                          Cancel Appointment
+                          {cancellingId === appt.id ? (
+                            <>
+                              <Loader2 className="w-3.5 h-3.5 animate-spin text-rose-500" />
+                              <span>Cancelling...</span>
+                            </>
+                          ) : (
+                            <span>Cancel Appointment</span>
+                          )}
                         </button>
                       </div>
                     )}

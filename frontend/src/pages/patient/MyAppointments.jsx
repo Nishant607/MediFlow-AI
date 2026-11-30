@@ -14,8 +14,9 @@ const MyAppointments = () => {
   const [filter, setFilter] = useState('upcoming');
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [cancellingId, setCancellingId] = useState(null);
   const [error, setError] = useState('');
-  const [actionMessage, setActionMessage] = useState('');
+  const [actionMessage, setActionMessage] = useState(null);
 
   const fetchAppointments = async () => {
     setLoading(true);
@@ -42,13 +43,36 @@ const MyAppointments = () => {
   const handleCancel = async (id) => {
     if (!window.confirm('Are you sure you want to cancel this appointment?')) return;
 
+    setCancellingId(id);
+    setError('');
     try {
       await cancelAppointment(id);
-      setActionMessage('Appointment cancelled successfully.');
-      fetchAppointments();
-      setTimeout(() => setActionMessage(''), 3000);
+
+      // Instant Optimistic In-Place Update: mark status as CANCELLED immediately
+      setAppointments((prev) =>
+        prev.map((a) => (a.id === id ? { ...a, status: 'CANCELLED' } : a))
+      );
+
+      setActionMessage({
+        text: `Appointment #${id} cancelled successfully.`,
+        canSwitchToPast: filter === 'upcoming'
+      });
+
+      // Dispatch global event for NotificationBell and cross-component sync
+      window.dispatchEvent(new CustomEvent('appointment-cancelled', { detail: { id } }));
+
+      // If on 'upcoming' tab, smoothly remove card after user sees the CANCELLED status update
+      if (filter === 'upcoming') {
+        setTimeout(() => {
+          setAppointments((prev) => prev.filter((a) => a.id !== id));
+        }, 1200);
+      }
+
+      setTimeout(() => setActionMessage(null), 7000);
     } catch (err) {
-      setError(err.response?.data?.detail || 'Failed to cancel appointment.');
+      setError(err.response?.data?.detail || 'Failed to cancel appointment. Please try again.');
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -87,10 +111,21 @@ const MyAppointments = () => {
           <motion.div
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5"
+            className="bg-emerald-50 border border-emerald-200 text-emerald-800 p-4 rounded-2xl text-xs sm:text-sm font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs"
           >
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-            <span>{actionMessage}</span>
+            <div className="flex items-center gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>{typeof actionMessage === 'object' ? actionMessage.text : actionMessage}</span>
+            </div>
+            {typeof actionMessage === 'object' && actionMessage.canSwitchToPast && (
+              <button
+                type="button"
+                onClick={() => setFilter('past')}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold transition-all shrink-0 self-start sm:self-auto"
+              >
+                View in Past & Cancelled &rarr;
+              </button>
+            )}
           </motion.div>
         )}
 
@@ -168,6 +203,7 @@ const MyAppointments = () => {
                 key={appt.id}
                 appointment={appt}
                 onCancel={handleCancel}
+                isCancelling={cancellingId === appt.id}
               />
             ))}
           </div>
