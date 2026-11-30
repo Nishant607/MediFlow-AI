@@ -1,0 +1,560 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R 5 0 R 7 0 R 9 0 R 11 0 R] /Count 5 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 4 0 R /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 6159 >>
+stream
+0.0 0.45 0.52 rg
+44 720 507 90 re f
+1 1 1 rg
+BT /F2 18 Tf 58 780 Td (MEDIFLOW-AI) Tj ET
+BT /F2 12 Tf 58 760 Td (COMPREHENSIVE VIVA DEFENSE & TECHNICAL GUIDE) Tj ET
+BT /F1 9 Tf 58 740 Td (Cloud-Native Clinical Suite & 11-Phase Enterprise DevOps Lab Evaluation) Tj ET
+0.96 0.98 0.99 rg 44 574 507 126 re f
+0.82 0.88 0.92 RG 1 w 44 574 507 126 re S
+0.2 0.25 0.3 rg
+BT /F2 8.5 Tf 56 686 Td (Project Title:) Tj ET
+0.1 0.15 0.2 rg
+BT /F1 8.5 Tf 170 686 Td (MediFlow-AI: Cloud-Native Hospital Platform & Clinical AI) Tj ET
+0.2 0.25 0.3 rg
+BT /F2 8.5 Tf 56 672 Td (Student / Developer:) Tj ET
+0.1 0.15 0.2 rg
+BT /F1 8.5 Tf 170 672 Td (Nishant \(B.Tech CSE, Sem VII\)) Tj ET
+0.2 0.25 0.3 rg
+BT /F2 8.5 Tf 56 658 Td (Course / Subject:) Tj ET
+0.1 0.15 0.2 rg
+BT /F1 8.5 Tf 170 658 Td (ENSP461 DevOps & Automation Lab \(100 Marks\)) Tj ET
+0.2 0.25 0.3 rg
+BT /F2 8.5 Tf 56 644 Td (Live Web Frontend:) Tj ET
+0.1 0.15 0.2 rg
+BT /F1 8.5 Tf 170 644 Td (https://medi-flow-ai-steel.vercel.app) Tj ET
+0.2 0.25 0.3 rg
+BT /F2 8.5 Tf 56 630 Td (Live Backend API:) Tj ET
+0.1 0.15 0.2 rg
+BT /F1 8.5 Tf 170 630 Td (https://mediflow-backend-j3yt.onrender.com/api/) Tj ET
+0.2 0.25 0.3 rg
+BT /F2 8.5 Tf 56 616 Td (Swagger API Docs:) Tj ET
+0.1 0.15 0.2 rg
+BT /F1 8.5 Tf 170 616 Td (https://mediflow-backend-j3yt.onrender.com/api/docs/) Tj ET
+0.2 0.25 0.3 rg
+BT /F2 8.5 Tf 56 602 Td (GitHub Repository:) Tj ET
+0.1 0.15 0.2 rg
+BT /F1 8.5 Tf 170 602 Td (https://github.com/Nishant607/MediFlow-AI \(118/118 Tests Passing\)) Tj ET
+0.2 0.25 0.3 rg
+BT /F2 8.5 Tf 56 588 Td (Database Architecture:) Tj ET
+0.1 0.15 0.2 rg
+BT /F1 8.5 Tf 170 588 Td (PostgreSQL \(Production Cloud\) + SQLite \(Local Offline Dev\)) Tj ET
+0.0 0.45 0.52 rg
+44 542 507 20 re f
+1 1 1 rg
+BT /F2 10.5 Tf 52 547 Td (SECTION 1: ARCHITECTURE & TECH STACK FUNDAMENTALS) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 520 Td (Q1: What is MediFlow-AI and what problem does it solve?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 505 Td (- Overview: MediFlow-AI is a secure, cloud-native hospital management platform integrated) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 493.5 Td (with a Retrieval-Augmented Generation \(RAG\) AI clinical assistant.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 482.0 Td (- Problem Solved: Traditional hospital portals suffer from fragmented appointment booking,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 470.5 Td (lack of instant clinical context, slow communication, and disconnected DevOps pipelines.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 459.0 Td (MediFlow-AI streamlines booking, automated notifications, clinical records, and hospital) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 447.5 Td (document queries under enterprise DevOps standards.) Tj ET
+0.98 0.98 0.94 rg 44 400.0 507 44 re f
+0.85 0.7 0.2 RG 1 w 44 400.0 507 44 re S
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 436.0 Td ([Hindi/Quick Concept]: Sir ko bolna: Sir yeh complete Hospital Management system hai) Tj ET
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 424.0 Td (jisme AI assistant hospital policies/medical reports samajh kar answer karta hai, aur) Tj ET
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 412.0 Td (enterprise DevOps pipeline se deployed hai.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 386.0 Td (Q2: Explain the high-level 3-Tier architecture of the application.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 371.0 Td (- Tier 1 \(Presentation\): React 18 SPA bundled with Vite, styled with Tailwind CSS, deployed) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 359.5 Td (on Vercel Edge Network.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 348.0 Td (- Tier 2 \(Application/API\): Django 5.2 + Django REST Framework \(DRF\) running behind) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 336.5 Td (Gunicorn WSGI on Render. Handles RBAC, business logic, Celery asynchronous jobs, and RAG) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 325.0 Td (search.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 313.5 Td (- Tier 3 \(Data Persistence\): Managed PostgreSQL cloud database on Render for ACID) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 302.0 Td (relational records. Redis cache & Celery message broker for background jobs.) Tj ET
+0.98 0.98 0.94 rg 44 266.5 507 32 re f
+0.85 0.7 0.2 RG 1 w 44 266.5 507 32 re S
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 290.5 Td ([Hindi/Quick Concept]: Sir ko bolna: 3-Tier architecture hai - Client \(React on Vercel\),) Tj ET
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 278.5 Td (Server \(Django REST on Render\), aur Data layer \(PostgreSQL on Render\).) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 252.5 Td (Q3: Why did you choose Django + DRF over Node.js/Express or FastAPI?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 237.5 Td (- Security Batteries-Included: Django provides out-of-the-box CSRF protection, SQL) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 226.0 Td (injection prevention via ORM, clickjacking defense, and robust user authorization.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 214.5 Td (- Clinical Data Modeling: Django ORM makes complex relational mapping \(Patient -> Doctor ->) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 203.0 Td (Department -> Appointment -> Prescription -> Invoice\) fast, readable, and strictly validated) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 191.5 Td (via migrations.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 180.0 Td (- Python AI Ecosystem: AI libraries \(Groq SDK, TF-IDF, scikit-learn, pypdf\) live natively) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 168.5 Td (in Python, eliminating cross-runtime inter-process IPC overhead.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 149.0 Td (Q4: Why React + Vite over traditional Create React App \(CRA\)?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 134.0 Td (- Build Performance: Vite uses native browser ES Modules and Rollup/esbuild, compiling in) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 122.5 Td (under 4 seconds compared to CRA's 40+ seconds Webpack bundling.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 111.0 Td (- Hot Module Replacement: Sub-second HMR allows instant clinical UI updates during) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 99.5 Td (development.) Tj ET
+0.85 0.88 0.92 RG 0.5 w 44 42 m 551 42 l S
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 30 Td (MediFlow-AI Hospital System & DevOps Suite) Tj ET
+BT /F2 8 Tf 510 30 Td (Page 1) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 6 0 R /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> >>
+endobj
+6 0 obj
+<< /Length 6358 >>
+stream
+0.0 0.45 0.52 rg
+44 758 507 20 re f
+1 1 1 rg
+BT /F2 10.5 Tf 52 763 Td (SECTION 2: AUTHENTICATION, JWT & SECURITY GATES) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 736 Td (Q5: How does Authentication work in MediFlow-AI? What is JWT?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 721 Td (- JWT Architecture: Stateless JSON Web Tokens via SimpleJWT. The client exchanges) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 709.5 Td (email/password for an Access Token \(lifetime 60 minutes\) and Refresh Token \(lifetime 7) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 698.0 Td (days\).) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 686.5 Td (- Token Payload Claims: Custom TokenObtainPairSerializer embeds user ID, email, full_name,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 675.0 Td (and role \('patient', 'doctor', 'admin'\) directly in the cryptographically signed JWT) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 663.5 Td (payload.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 652.0 Td (- Frontend Axios Interceptors: axiosClient automatically attaches 'Authorization: Bearer) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 640.5 Td (<token>' to all outgoing requests. A response interceptor transparently calls) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 629.0 Td (/api/auth/refresh/ on 401s without disrupting the user.) Tj ET
+0.98 0.98 0.94 rg 44 581.5 507 44 re f
+0.85 0.7 0.2 RG 1 w 44 581.5 507 44 re S
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 617.5 Td ([Hindi/Quick Concept]: Sir ko bolna: Stateless authentication hai. User login pe JWT) Tj ET
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 605.5 Td (token milta hai jo browser ke localStorage mein save hota hai aur har request ke header) Tj ET
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 593.5 Td (mein jaata hai.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 567.5 Td (Q6: How is Role-Based Access Control \(RBAC\) enforced?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 552.5 Td (- Backend Permissions: Custom DRF permissions: IsPatient, IsDoctor, IsApprovedDoctor,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 541.0 Td (IsAdmin. Applied at viewset and generic view levels.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 529.5 Td (- Doctor Approval Gate: Newly registered doctors are assigned is_approved=False by default.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 518.0 Td (They CANNOT view patient charts or consult until an Admin approves them via) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 506.5 Td (/api/doctors/{id}/approve/.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 495.0 Td (- Frontend Route Guards: React ProtectedRoute component inspects decoded JWT claims and) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 483.5 Td (redirects unauthenticated or unauthorized users to /login.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 464.0 Td (Q7: How do you prevent SQL Injection, XSS, and IDOR attacks?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 449.0 Td (- SQL Injection: 100% parameterised queries through Django ORM; no raw concatenated SQL) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 437.5 Td (strings.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 426.0 Td (- Cross-Site Scripting \(XSS\): React auto-escapes string bindings in JSX. Django sets) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 414.5 Td (X-Content-Type-Options: nosniff and CSP headers.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 403.0 Td (- Insecure Direct Object Reference \(IDOR\): Endpoints explicitly scope queryset to) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 391.5 Td (request.user \(e.g., Notification.objects.filter\(user=request.user\) and) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 380.0 Td (appointments.filter\(patient=request.user.patient_profile\)\).) Tj ET
+0.0 0.45 0.52 rg
+44 348.5 507 20 re f
+1 1 1 rg
+BT /F2 10.5 Tf 52 353.5 Td (SECTION 3: DATABASE ARCHITECTURE, SQLITE VS POSTGRESQL) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 326.5 Td (Q8: Why did you switch from SQLite to PostgreSQL? Where is data stored?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 311.5 Td (- Local vs Cloud: Locally, SQLite \(backend/db.sqlite3\) is used for lightweight,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 300.0 Td (zero-dependency development. In Production, Render Managed PostgreSQL is used.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 288.5 Td (- Why PostgreSQL in Prod?: Render's web containers use an ephemeral filesystem - any) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 277.0 Td (restart or redeploy wipes local SQLite files. Cloud PostgreSQL provides permanent ACID) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 265.5 Td (transactions, multi-user concurrency, and automated backups.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 254.0 Td (- 12-Factor App Config: Database URI is read entirely via the DATABASE_URL environment) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 242.5 Td (variable via django-environ. Zero credentials exist in source code.) Tj ET
+0.98 0.98 0.94 rg 44 195.0 507 44 re f
+0.85 0.7 0.2 RG 1 w 44 195.0 507 44 re S
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 231.0 Td ([Hindi/Quick Concept]: Sir ko bolna: Render free tier par container restart pe local file) Tj ET
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 219.0 Td (delete ho jaati hai, isliye humne production mein Cloud PostgreSQL link kiya, jo 100%) Tj ET
+0.45 0.3 0.05 rg
+BT /F1 8 Tf 52 207.0 Td (permanent hai.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 181.0 Td (Q9: What happens if two patients try to book the same doctor slot at the same) Tj ET
+BT /F2 9.5 Tf 44 168.0 Td (second?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 153.0 Td (- Race Condition Defense: We implemented a database UniqueConstraint on Appointment:) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 141.5 Td (fields=['doctor', 'appointment_date', 'appointment_time'] with condition) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 130.0 Td (Q\(status='SCHEDULED'\).) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 118.5 Td (- Atomic Transactions: The booking endpoint wraps creation inside with) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 107.0 Td (transaction.atomic\(\). If collision occurs, PostgreSQL raises IntegrityError, and DRF catches) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 95.5 Td (it returning HTTP 400 'This slot was just booked by someone else'.) Tj ET
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 810 Td (MEDIFLOW-AI | B.TECH CSE CAPSTONE DEFENSE & VIVA GUIDE) Tj ET
+0.85 0.88 0.92 RG 0.5 w 44 802 m 551 802 l S
+0.85 0.88 0.92 RG 0.5 w 44 42 m 551 42 l S
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 30 Td (MediFlow-AI Hospital System & DevOps Suite) Tj ET
+BT /F2 8 Tf 510 30 Td (Page 2) Tj ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 8 0 R /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> >>
+endobj
+8 0 obj
+<< /Length 6460 >>
+stream
+0.0 0.45 0.52 rg
+44 758 507 20 re f
+1 1 1 rg
+BT /F2 10.5 Tf 52 763 Td (SECTION 4: AUTOMATED NOTIFICATION & EMAIL ENGINE) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 736 Td (Q10: What technologies power the Notification System and how does it work?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 721 Td (- Core Engine: Django signals \(post_save on Appointment\), Celery distributed task queues) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 709.5 Td (\(@shared_task\), and Django's mail subsystem.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 698.0 Td (- In-App vs Email: Dual-delivery model: Every event writes a Notification database record) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 686.5 Td (for the in-portal bell icon AND dispatches an email to patient and doctor.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 675.0 Td (- Async Task Execution: Tasks run via send_appointment_booked_notification.delay\(id\). In) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 663.5 Td (production without Redis, CELERY_TASK_ALWAYS_EAGER=True runs synchronously without blocking) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 652.0 Td (HTTP response.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 632.5 Td (Q11: What exact notifications and emails are sent to Patient vs Doctor?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 617.5 Td (- 1. Booking Confirmation \(Patient\): Email with Doctor Name, Specialization, Department,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 606.0 Td (Date, Time Slot, Rs. 500 consultation fee, patient symptoms, hospital OPD arrival) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 594.5 Td (instructions \(arrive 15 min early\), 24x7 Helpline \(102\), and portal link.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 583.0 Td (- 1. Booking Alert \(Doctor\): Email with Patient Name, Contact Phone, Email, Gender,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 571.5 Td (Appointment Date/Time slot, Department, Chief complaint, and link to view Patient Charts.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 560.0 Td (- 2. Next-Day Reminder \(Both\): Automated reminder sent for tomorrow's scheduled slots:) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 548.5 Td (Patient gets checklist/timing; Doctor gets daily schedule agenda.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 537.0 Td (- 3. Cancellation & Invoicing: Instant slot release notice on cancellation; Invoice) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 525.5 Td (breakdown notice upon consultation completion.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 514.0 Td (- Rich Email Styling: Supports both Plain-Text and Responsive HTML Email Cards with) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 502.5 Td (MediFlow Teal \(#0098A6\) branding.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 483.0 Td (Q12: How is Email delivery configured between Dev and Production?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 468.0 Td (- Development Mode: EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 456.5 Td (Outgoing emails render completely in the terminal/logs with 0 cost and no SMTP server.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 445.0 Td (- Production Mode: When EMAIL_HOST is supplied in .env, Django automatically switches to) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 433.5 Td (SMTP backend with TLS on port 587.) Tj ET
+0.0 0.45 0.52 rg
+44 402.0 507 20 re f
+1 1 1 rg
+BT /F2 10.5 Tf 52 407.0 Td (SECTION 5: AI CLINICAL ASSISTANT & RAG PIPELINE) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 380.0 Td (Q13: How does the AI Assistant work? What is RAG?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 365.0 Td (- RAG Architecture: Retrieval-Augmented Generation. Instead of relying solely on LLM) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 353.5 Td (pretraining \(which hallucinates\), the system searches verified hospital manuals and feeds) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 342.0 Td (that exact text as context to the LLM.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 330.5 Td (- Step 1 \(Ingestion\): Admin uploads hospital policy or medical FAQ PDF/TXT. Text is) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 319.0 Td (extracted via pypdf and sliced into indexed DocumentChunk rows.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 307.5 Td (- Step 2 \(Retrieval\): User query is vectorized via TF-IDF \(ngram_range 1 to 2\). Cosine) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 296.0 Td (similarity compares query against all active chunks. Top-K chunks exceeding) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 284.5 Td (SIMILARITY_THRESHOLD \(0.05\) are selected.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 273.0 Td (- Step 3 \(Generation\): Retrieved chunks are formatted into a strict clinical prompt sent to) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 261.5 Td (Groq API running llama-3.3-70b-versatile.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 250.0 Td (- Step 4 \(Safety Fallback\): If similarity is below threshold, the LLM is bypassed and a) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 238.5 Td (safe fallback message is returned \('I don't have verified hospital records for this...'\).) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 227.0 Td (Emergency triggers \(e.g. severe chest pain, stroke\) immediately output 102 helpline advice.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 207.5 Td (Q14: How did you solve the Windows DLL block on scipy/sklearn during local run?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 192.5 Td (- The Issue: Windows Defender Application Control blocked scipy's compiled C/Fortran DLL) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 181.0 Td (\(_flapack.pyd\), crashing Django on startup.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 169.5 Td (- The Engineering Solution: Created a Pure-Python TF-IDF & Cosine Similarity fallback in) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 158.0 Td (retrieval.py. When sklearn is available \(e.g. Linux/Render/CI\), it uses C-optimized) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 146.5 Td (vectorizer; on restricted Windows machines, it gracefully falls back to native Python) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 135.0 Td (Counter and math.log calculations with 0 crashes.) Tj ET
+0.0 0.45 0.52 rg
+44 103.5 507 20 re f
+1 1 1 rg
+BT /F2 10.5 Tf 52 108.5 Td (SECTION 6: ENTERPRISE DEVOPS, CI/CD, IAC & OBSERVABILITY) Tj ET
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 810 Td (MEDIFLOW-AI | B.TECH CSE CAPSTONE DEFENSE & VIVA GUIDE) Tj ET
+0.85 0.88 0.92 RG 0.5 w 44 802 m 551 802 l S
+0.85 0.88 0.92 RG 0.5 w 44 42 m 551 42 l S
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 30 Td (MediFlow-AI Hospital System & DevOps Suite) Tj ET
+BT /F2 8 Tf 510 30 Td (Page 3) Tj ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 10 0 R /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> >>
+endobj
+10 0 obj
+<< /Length 6608 >>
+stream
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 770 Td (Q15: Explain your CI/CD Pipeline in GitHub Actions.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 755 Td (- Trigger: Auto-triggers on every git push or PR to main or develop.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 743.5 Td (- Backend Job: Spins up Ubuntu 22.04 runner, installs Python 3.11, lints with flake8) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 732.0 Td (\(--select=E9,F63,F7,F82\), and executes full pytest suite \(118 tests\).) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 720.5 Td (- Frontend Job: Node.js 20 runner, executes npm ci, verifies linting, and runs production) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 709.0 Td (vite build.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 697.5 Td (- Zero-Failure Quality Gate: Code is only deployed if all 118 unit, integration, and E2E) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 686.0 Td (tests pass. If any test fails, deployment is automatically halted.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 666.5 Td (Q16: What is implemented in your Jenkinsfile?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 651.5 Td (- 7-Stage Declarative Pipeline: 1. Checkout SCM, 2. Linting \(flake8/eslint\), 3. Unit Tests) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 640.0 Td (\(pytest/coverage\), 4. Security SAST \(SonarQube scan\), 5. Docker Build & Tag, 6. Kubernetes) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 628.5 Td (Staging Deployment, 7. Automated Healthcheck & Smoke Test.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 609.0 Td (Q17: Explain your Kubernetes \(k8s/\) and GitOps architecture.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 594.0 Td (- Manifest Inventory: 13 Kubernetes manifests in k8s/: Deployment, Service \(ClusterIP &) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 582.5 Td (NodePort\), Ingress, ConfigMaps, Secrets, PVCs for Postgres.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 571.0 Td (- Blue-Green Deployment: Configured blue-green-deployment.yaml with Blue \(v1.0.0\) and Green) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 559.5 Td (\(v2.0.0\) pods. Traffic switches instantly by updating Service selector labels with zero) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 548.0 Td (downtime.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 536.5 Td (- Horizontal Pod Autoscaling \(HPA\): Auto-scales backend pods from 2 to 5 replicas based on) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 525.0 Td (70% CPU threshold.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 513.5 Td (- GitOps with ArgoCD: Declarative ArgoCD application \(argocd-app.yaml\) continuously) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 502.0 Td (reconciles cluster state against the GitHub Git repository with automated self-healing.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 482.5 Td (Q18: What do Terraform and Ansible do in your project?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 467.5 Td (- Terraform \(IaC\): Modular AWS infrastructure in terraform/: VPC, public/private subnets,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 456.0 Td (Internet Gateway, Security Groups, and EC2/EKS compute clusters.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 444.5 Td (- Ansible \(Config Mgmt\): Automated playbooks in ansible/playbooks/: 01-docker-install.yml,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 433.0 Td (02-k8s-install.yml, 03-app-deploy.yml, and 04-system-hardening.yml \(UFW firewall, SSH) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 421.5 Td (lockdown, non-root user\).) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 402.0 Td (Q19: How is Observability, Monitoring & DevSecOps handled?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 387.0 Td (- Prometheus & Grafana: Prometheus scrapes /metrics; Grafana renders clinical dashboards) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 375.5 Td (\(CPU usage, latency, 5xx rate, active sessions\). Alert rules trigger on >80% CPU or 5xx) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 364.0 Td (spikes.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 352.5 Td (- Centralized Logging: Loki stores logs streamed by Promtail agents from container) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 341.0 Td (runtimes.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 329.5 Td (- DevSecOps Scanning: SonarQube performs static application security testing \(SAST\); Trivy) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 318.0 Td (scans Docker container images for CVE vulnerabilities.) Tj ET
+0.0 0.45 0.52 rg
+44 286.5 507 20 re f
+1 1 1 rg
+BT /F2 10.5 Tf 52 291.5 Td (SECTION 7: LIVE CLOUD DEPLOYMENT & RAPID TROUBLESHOOTING) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 264.5 Td (Q20: Explain your live deployment topology on Render and Vercel.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 249.5 Td (- Vercel Frontend: Single Page Application \(SPA\) with automatic rewrites in vercel.json.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 238.0 Td (Injected VITE_API_BASE_URL points to Render backend API.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 226.5 Td (- Render Backend: Python 3 web service running Gunicorn WSGI. Build command runs pip) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 215.0 Td (install && python manage.py migrate.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 203.5 Td (- Render Database: Managed PostgreSQL instance communicating over Render's private internal) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 192.0 Td (network.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 172.5 Td (Q21: What real deployment challenges did you encounter and how did you resolve them?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 157.5 Td (- Challenge 1: Database Loss on Restart: SQLite lost data when Render restarted containers.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 146.0 Td (Resolved by linking Managed Cloud PostgreSQL.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 134.5 Td (- Challenge 2: Missing Tables on New DB: Fresh PostgreSQL lacked tables. Resolved by) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 123.0 Td (chaining python manage.py migrate into Render's Build Command.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 111.5 Td (- Challenge 3: Missing Demo Accounts on Blank DB: Fresh DB had no Admin or Doctor. Resolved) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 100.0 Td (by creating custom seed_demo_data management command and an auto-seed hook on first admin) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 88.5 Td (login.) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 77.0 Td (- Challenge 4: CORS Cross-Origin Block: Vercel and Render are on different domains.) Tj ET
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 810 Td (MEDIFLOW-AI | B.TECH CSE CAPSTONE DEFENSE & VIVA GUIDE) Tj ET
+0.85 0.88 0.92 RG 0.5 w 44 802 m 551 802 l S
+0.85 0.88 0.92 RG 0.5 w 44 42 m 551 42 l S
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 30 Td (MediFlow-AI Hospital System & DevOps Suite) Tj ET
+BT /F2 8 Tf 510 30 Td (Page 4) Tj ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Contents 12 0 R /Resources << /Font << /F1 13 0 R /F2 14 0 R >> >> >>
+endobj
+12 0 obj
+<< /Length 1452 >>
+stream
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 770 Td (Configured django-cors-headers with CORS_ALLOWED_ORIGINS and CORS_ALLOW_CREDENTIALS=True.) Tj ET
+0.08 0.3 0.45 rg
+BT /F2 9.5 Tf 44 750.5 Td (Q22: What are the live demo credentials for your presentation?) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 735.5 Td (- ? Admin Login: admin@mediflow.ai | Password: Admin@123 \(Full system control, doctor) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 724.0 Td (approvals, analytics\)) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 712.5 Td (- ? Doctor 1 \(Cardiology\): doctor@mediflow.ai | Password: Doctor@123 \(Dr. Rajesh Sharma,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 701.0 Td (approved\)) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 689.5 Td (- ? Doctor 2 \(General\): doctor.priya@mediflow.ai | Password: Doctor@123 \(Dr. Priya Patel,) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 60 678.0 Td (approved\)) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 666.5 Td (- ??? Patient 1: patient@mediflow.ai | Password: Patient@123 \(Rahul Verma\)) Tj ET
+0.15 0.2 0.25 rg
+BT /F1 8.5 Tf 52 655.0 Td (- ??? Patient 2: patient.sneha@mediflow.ai | Password: Patient@123 \(Sneha Kapoor\)) Tj ET
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 810 Td (MEDIFLOW-AI | B.TECH CSE CAPSTONE DEFENSE & VIVA GUIDE) Tj ET
+0.85 0.88 0.92 RG 0.5 w 44 802 m 551 802 l S
+0.85 0.88 0.92 RG 0.5 w 44 42 m 551 42 l S
+0.5 0.55 0.6 rg
+BT /F1 8 Tf 44 30 Td (MediFlow-AI Hospital System & DevOps Suite) Tj ET
+BT /F2 8 Tf 510 30 Td (Page 5) Tj ET
+endstream
+endobj
+13 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+14 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+xref
+0 15
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000140 00000 n 
+0000000278 00000 n 
+0000006489 00000 n 
+0000006627 00000 n 
+0000013037 00000 n 
+0000013175 00000 n 
+0000019687 00000 n 
+0000019826 00000 n 
+0000026487 00000 n 
+0000026627 00000 n 
+0000028132 00000 n 
+0000028203 00000 n 
+trailer
+<< /Size 15 /Root 1 0 R >>
+startxref
+28279
+%%EOF
