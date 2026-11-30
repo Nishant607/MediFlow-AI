@@ -1,5 +1,5 @@
 import React from 'react';
-import { HeartPulse, RefreshCw, Home, AlertCircle } from 'lucide-react';
+import { HeartPulse, RefreshCw, Home, AlertCircle, ArrowLeft } from 'lucide-react';
 
 class ErrorBoundary extends React.Component {
   constructor(props) {
@@ -16,12 +16,45 @@ class ErrorBoundary extends React.Component {
     this.setState({ errorInfo });
   }
 
+  componentDidMount() {
+    window.addEventListener('popstate', this.handleReset);
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener('popstate', this.handleReset);
+  }
+
+  handleReset = () => {
+    if (this.state.hasError) {
+      this.setState({ hasError: false, error: null, errorInfo: null });
+    }
+  };
+
   handleReload = () => {
     window.location.reload();
   };
 
-  handleGoHome = () => {
-    window.location.href = '/login';
+  handleGoBack = () => {
+    this.setState({ hasError: false, error: null, errorInfo: null });
+    if (window.history.length > 1) {
+      window.history.back();
+    } else {
+      this.handleGoDashboard();
+    }
+  };
+
+  handleGoDashboard = () => {
+    this.setState({ hasError: false, error: null, errorInfo: null });
+    const path = window.location.pathname;
+    if (path.startsWith('/admin')) {
+      window.location.href = '/admin/dashboard';
+    } else if (path.startsWith('/doctor')) {
+      window.location.href = '/doctor/dashboard';
+    } else if (path.startsWith('/patient')) {
+      window.location.href = '/patient/dashboard';
+    } else {
+      window.location.href = '/login';
+    }
   };
 
   render() {
@@ -56,22 +89,30 @@ class ErrorBoundary extends React.Component {
             )}
 
             {/* Actions */}
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={this.handleGoBack}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-[#005A9C] hover:bg-[#00477D] text-white shadow-sm transition-all"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Go Back
+              </button>
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold bg-[#005A9C] hover:bg-[#00477D] text-white shadow-sm transition-all"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 Reload Page
               </button>
               <button
                 type="button"
-                onClick={this.handleGoHome}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
+                onClick={this.handleGoDashboard}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors"
               >
                 <Home className="w-3.5 h-3.5" />
-                Return to Login
+                Dashboard
               </button>
             </div>
           </div>

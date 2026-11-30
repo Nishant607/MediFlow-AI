@@ -191,7 +191,7 @@ const AdminAppointmentsPage = () => {
 
             {/* Center Today's Count */}
             <div className="flex items-center gap-2 text-sm text-slate-500">
-              {loadingStats ? (
+              {loading ? (
                 <div className="h-5 w-28 bg-slate-100 rounded animate-pulse" />
               ) : (
                 <>
