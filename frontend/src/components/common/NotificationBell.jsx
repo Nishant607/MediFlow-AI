@@ -21,6 +21,9 @@ const getNotificationTarget = (notif, role) => {
     ) {
       return '/admin/staff?tab=PENDING';
     }
+    if (type === 'FEEDBACK_SUBMITTED' || msg.includes('feedback') || msg.includes('rated')) {
+      return '/admin/feedback';
+    }
     if (
       type === 'APPOINTMENT_BOOKED' ||
       type === 'APPOINTMENT_CANCELLED' ||
@@ -36,7 +39,7 @@ const getNotificationTarget = (notif, role) => {
   }
 
   if (role === 'doctor') {
-    if (type === 'DOCTOR_APPROVED' || type === 'DOCTOR_PENDING_APPROVAL') {
+    if (type === 'DOCTOR_APPROVED' || type === 'DOCTOR_PENDING_APPROVAL' || type === 'FEEDBACK_SUBMITTED') {
       return '/doctor/dashboard';
     }
     if (
@@ -51,6 +54,9 @@ const getNotificationTarget = (notif, role) => {
   }
 
   // Patient default routes
+  if (type === 'FEEDBACK_REQUEST' || type === 'FEEDBACK_RESOLVED' || msg.includes('rate your') || msg.includes('feedback')) {
+    return '/patient/appointments?tab=past';
+  }
   if (type === 'APPOINTMENT_CANCELLED' || msg.includes('cancelled')) {
     return '/patient/appointments?tab=past';
   }

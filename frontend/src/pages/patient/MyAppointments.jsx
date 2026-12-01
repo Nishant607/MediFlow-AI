@@ -3,8 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, Plus, ChevronRight, LogOut, CheckCircle2, AlertCircle, CalendarX } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { getMyAppointments, cancelAppointment } from '../../api/appointmentsApi';
+import { getMyAppointments, cancelAppointment, submitAppointmentFeedback } from '../../api/appointmentsApi';
 import AppointmentCard from '../../components/patient/AppointmentCard';
+import FeedbackModal from '../../components/patient/FeedbackModal';
 import PageWrapper from '../../components/common/PageWrapper';
 import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
@@ -24,6 +25,9 @@ const MyAppointments = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState(null);
+  const [ratingAppointment, setRatingAppointment] = useState(null);
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [feedbackError, setFeedbackError] = useState('');
   const [error, setError] = useState('');
   const [actionMessage, setActionMessage] = useState(null);
 
@@ -48,6 +52,51 @@ const MyAppointments = () => {
   useEffect(() => {
     fetchAppointments();
   }, [filter]);
+
+  // Open feedback modal directly if ?rate=<id> is passed from notification/email link
+  useEffect(() => {
+    const rateIdParam = searchParams.get('rate');
+    if (rateIdParam && appointments.length > 0 && !ratingAppointment) {
+      const target = appointments.find(
+        (a) => String(a.id) === String(rateIdParam) && a.status === 'COMPLETED' && !a.feedback
+      );
+      if (target) {
+        setRatingAppointment(target);
+      }
+    }
+  }, [searchParams, appointments]);
+
+  const handleSubmitFeedback = async ({ rating, comment }) => {
+    if (!ratingAppointment) return;
+    setSubmittingFeedback(true);
+    setFeedbackError('');
+    try {
+      const res = await submitAppointmentFeedback(ratingAppointment.id, { rating, comment });
+      const created = res?.feedback;
+      setAppointments((prev) =>
+        prev.map((a) =>
+          a.id === ratingAppointment.id
+            ? {
+                ...a,
+                has_feedback: true,
+                feedback: created || { rating, comment, status: 'UNDER_REVIEW', admin_note: '' },
+              }
+            : a
+        )
+      );
+      setActionMessage({
+        text: 'Thank you! Your doctor rating and feedback have been submitted.',
+        canSwitchToPast: false,
+      });
+      window.dispatchEvent(new CustomEvent('notifications-updated'));
+      setRatingAppointment(null);
+      setTimeout(() => setActionMessage(null), 5000);
+    } catch (err) {
+      setFeedbackError(err.response?.data?.detail || 'Failed to submit feedback. Please try again.');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   const handleCancel = async (id) => {
     if (!window.confirm('Are you sure you want to cancel this appointment?')) return;
@@ -213,11 +262,24 @@ const MyAppointments = () => {
                 appointment={appt}
                 onCancel={handleCancel}
                 isCancelling={cancellingId === appt.id}
+                onRate={(selectedAppt) => {
+                  setFeedbackError('');
+                  setRatingAppointment(selectedAppt);
+                }}
               />
             ))}
           </div>
         )}
       </div>
+
+      <FeedbackModal
+        appointment={ratingAppointment}
+        isOpen={Boolean(ratingAppointment)}
+        onClose={() => setRatingAppointment(null)}
+        onSubmit={handleSubmitFeedback}
+        submitting={submittingFeedback}
+        error={feedbackError}
+      />
     </PageWrapper>
   );
 };

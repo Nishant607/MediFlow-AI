@@ -1,11 +1,11 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Calendar, Clock, Stethoscope, User, Play, XCircle, FileText, Loader2 } from 'lucide-react';
+import { Calendar, Clock, Stethoscope, User, Play, XCircle, FileText, Loader2, Star, MessageSquare } from 'lucide-react';
 import Badge from '../common/Badge';
 import { formatDoctorName } from '../../utils/nameHelper';
 import { format12Hour } from '../../utils/timeHelper';
 
-const AppointmentCard = ({ appointment, onCancel, isDoctorView = false, onStartConsultation, isCancelling = false }) => {
+const AppointmentCard = ({ appointment, onCancel, isDoctorView = false, onStartConsultation, isCancelling = false, onRate }) => {
   const doctorName = appointment.doctor_detail?.user_full_name || appointment.doctor_name || 'Doctor';
   const departmentName = appointment.doctor_detail?.department_name || 'General';
   const patientName = appointment.patient_detail?.user_full_name || appointment.patient_name || 'Patient';
@@ -118,6 +118,55 @@ const AppointmentCard = ({ appointment, onCancel, isDoctorView = false, onStartC
                 </>
               )}
             </motion.button>
+          )}
+        </div>
+      )}
+
+      {!isDoctorView && appointment.status === 'COMPLETED' && (
+        <div className="pt-3 border-t border-slate-100">
+          {appointment.feedback ? (
+            <div className="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 space-y-1.5 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-800 flex items-center gap-1.5">
+                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                  Your Rating: {appointment.feedback.rating}/5
+                </span>
+                <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                  appointment.feedback.status === 'RESOLVED'
+                    ? 'bg-emerald-100 text-emerald-700'
+                    : 'bg-amber-100 text-amber-700'
+                }`}>
+                  {appointment.feedback.status === 'RESOLVED' ? 'Reviewed by Admin' : 'Submitted'}
+                </span>
+              </div>
+              {appointment.feedback.comment && (
+                <p className="text-slate-600 italic leading-relaxed">"{appointment.feedback.comment}"</p>
+              )}
+              {appointment.feedback.admin_note && (
+                <p className="text-[#005A9C] font-semibold bg-white/80 rounded-lg px-2.5 py-1.5 border border-sky-100">
+                  Admin Reply: {appointment.feedback.admin_note}
+                </p>
+              )}
+            </div>
+          ) : (
+            onRate && (
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                  <MessageSquare className="w-3.5 h-3.5 text-amber-500" />
+                  How was your consultation?
+                </span>
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  type="button"
+                  onClick={() => onRate(appointment)}
+                  className="bg-amber-500 hover:bg-amber-600 text-white px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0"
+                >
+                  <Star className="w-3.5 h-3.5 fill-white" />
+                  Rate &amp; Review Doctor
+                </motion.button>
+              </div>
+            )
           )}
         </div>
       )}

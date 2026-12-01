@@ -5,7 +5,10 @@ from apps.appointments.views import (
     DoctorScheduleView,
     CancelAppointmentView,
     DoctorPatientCountView,
-    AdminAppointmentsListView
+    AdminAppointmentsListView,
+    SubmitAppointmentFeedbackView,
+    FeedbackListView,
+    RespondFeedbackView,
 )
 
 urlpatterns = [
@@ -15,4 +18,7 @@ urlpatterns = [
     path('schedule/', DoctorScheduleView.as_view(), name='doctor-schedule'),
     path('my-patient-count/', DoctorPatientCountView.as_view(), name='doctor-patient-count'),
     path('<int:pk>/cancel/', CancelAppointmentView.as_view(), name='appointment-cancel'),
+    path('<int:pk>/feedback/', SubmitAppointmentFeedbackView.as_view(), name='appointment-feedback-submit'),
+    path('feedback/', FeedbackListView.as_view(), name='appointment-feedback-list'),
+    path('feedback/<int:pk>/respond/', RespondFeedbackView.as_view(), name='appointment-feedback-respond'),
 ]

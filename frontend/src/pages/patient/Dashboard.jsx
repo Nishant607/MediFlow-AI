@@ -16,14 +16,16 @@ import {
   CheckCircle2,
   Clock,
   Stethoscope,
+  Star,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { getMyAppointments } from '../../api/appointmentsApi';
+import { getMyAppointments, submitAppointmentFeedback } from '../../api/appointmentsApi';
 import PageWrapper from '../../components/common/PageWrapper';
 import Badge from '../../components/common/Badge';
 import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import ClevelandClinicSections from '../../components/patient/ClevelandClinicSections';
+import FeedbackModal from '../../components/patient/FeedbackModal';
 import { formatDoctorName } from '../../utils/nameHelper';
 
 const containerVariants = {
@@ -84,6 +86,10 @@ const PatientDashboard = () => {
   const [upcomingAppointments, setUpcomingAppointments] = useState([]);
   const [pastAppointments, setPastAppointments] = useState([]);
   const [apptLoading, setApptLoading] = useState(true);
+  const [ratingAppointment, setRatingAppointment] = useState(null);
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
+  const [feedbackError, setFeedbackError] = useState('');
+  const [feedbackSuccess, setFeedbackSuccess] = useState('');
 
   useEffect(() => {
     const fetchAppointments = async () => {
@@ -121,6 +127,36 @@ const PatientDashboard = () => {
     const day = new Date().getDay();
     return HEALTH_TIPS[day % HEALTH_TIPS.length];
   }, []);
+
+  const unratedCompletedVisit = useMemo(
+    () => pastAppointments.find((a) => a.status === 'COMPLETED' && !a.has_feedback && !a.feedback),
+    [pastAppointments]
+  );
+
+  const handleDashboardFeedbackSubmit = async ({ rating, comment }) => {
+    if (!ratingAppointment) return;
+    setSubmittingFeedback(true);
+    setFeedbackError('');
+    try {
+      const res = await submitAppointmentFeedback(ratingAppointment.id, { rating, comment });
+      const created = res?.feedback;
+      setPastAppointments((prev) =>
+        prev.map((a) =>
+          a.id === ratingAppointment.id
+            ? { ...a, has_feedback: true, feedback: created || { rating, comment, status: 'UNDER_REVIEW' } }
+            : a
+        )
+      );
+      setRatingAppointment(null);
+      setFeedbackSuccess('Thank you! Your doctor rating & feedback have been submitted.');
+      window.dispatchEvent(new CustomEvent('notifications-updated'));
+      setTimeout(() => setFeedbackSuccess(''), 5000);
+    } catch (err) {
+      setFeedbackError(err.response?.data?.detail || 'Failed to submit rating. Please try again.');
+    } finally {
+      setSubmittingFeedback(false);
+    }
+  };
 
   return (
     <PageWrapper className="p-4 sm:p-6 md:p-8">
@@ -338,6 +374,46 @@ const PatientDashboard = () => {
             </div>
           </motion.div>
         </div>
+
+        {/* ── POST-CONSULTATION FEEDBACK PROMPT BANNER ───────── */}
+        {feedbackSuccess && (
+          <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold flex items-center gap-2.5">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{feedbackSuccess}</span>
+          </div>
+        )}
+        {!apptLoading && unratedCompletedVisit && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="bg-gradient-to-r from-amber-50 via-white to-sky-50 border border-amber-200/80 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm"
+          >
+            <div className="flex items-center gap-3.5">
+              <div className="w-11 h-11 rounded-xl bg-amber-100 border border-amber-200 flex items-center justify-center text-amber-600 shrink-0">
+                <Star className="w-5 h-5 fill-amber-500 text-amber-500" />
+              </div>
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Rate Your Recent Consultation with {formatDoctorName(unratedCompletedVisit.doctor_detail?.user_full_name)}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Visited on {formatApptDate(unratedCompletedVisit.appointment_date)} &bull; Share a quick 1–5 star rating to help us serve you better.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setFeedbackError('');
+                setRatingAppointment(unratedCompletedVisit);
+              }}
+              className="bg-amber-500 hover:bg-amber-600 text-white px-5 py-2.5 rounded-xl text-xs font-bold shadow-sm transition-all inline-flex items-center gap-1.5 shrink-0 self-start sm:self-auto"
+            >
+              <Star className="w-3.5 h-3.5 fill-white" />
+              Rate &amp; Review Visit
+            </button>
+          </motion.div>
+        )}
 
         {/* ── UPCOMING APPOINTMENTS AT A GLANCE ────────────────── */}
         <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/90 shadow-clinic p-6 sm:p-7 space-y-5">
@@ -642,6 +718,15 @@ const PatientDashboard = () => {
         {/* CLINIC SECTIONS & STORIES (Cleveland Clinic Style Experience) */}
         <ClevelandClinicSections />
       </div>
+
+      <FeedbackModal
+        appointment={ratingAppointment}
+        isOpen={Boolean(ratingAppointment)}
+        onClose={() => setRatingAppointment(null)}
+        onSubmit={handleDashboardFeedbackSubmit}
+        submitting={submittingFeedback}
+        error={feedbackError}
+      />
     </PageWrapper>
   );
 };

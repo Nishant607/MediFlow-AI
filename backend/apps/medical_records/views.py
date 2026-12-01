@@ -129,6 +129,16 @@ class ConsultationCreateView(generics.CreateAPIView):
                 ip_address=ip
             )
 
+        # Trigger post-consultation patient feedback & rating prompt
+        try:
+            from apps.notifications.tasks import send_feedback_request_notification
+            try:
+                send_feedback_request_notification.delay(appointment.id)
+            except Exception:
+                send_feedback_request_notification(appointment.id)
+        except Exception:
+            pass
+
         return Response(
             {
                 "message": "Consultation completed successfully.",

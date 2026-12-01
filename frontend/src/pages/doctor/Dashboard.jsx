@@ -18,9 +18,11 @@ import {
   Sun,
   Sunset,
   Moon,
+  Star,
+  MessageSquare,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { getDoctorSchedule, cancelAppointment, getMyPatientCount } from '../../api/appointmentsApi';
+import { getDoctorSchedule, cancelAppointment, getMyPatientCount, getFeedbackList } from '../../api/appointmentsApi';
 import AppointmentCard from '../../components/patient/AppointmentCard';
 import PatientHistoryPanel from '../../components/doctor/PatientHistoryPanel';
 import ConsultationForm from '../../components/doctor/ConsultationForm';
@@ -95,6 +97,7 @@ const DoctorDashboard = () => {
   const [weekStart, setWeekStart] = useState(getTodayString()); // anchor for mini-calendar
   const [appointments, setAppointments] = useState([]);
   const [totalPatientsSeen, setTotalPatientsSeen] = useState(0);
+  const [feedbackData, setFeedbackData] = useState({ results: [], summary: { average_rating: null, total_reviews: 0 } });
   const [activeConsultationAppointment, setActiveConsultationAppointment] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -131,6 +134,20 @@ const DoctorDashboard = () => {
 
   useEffect(() => {
     fetchPatientCount();
+  }, [isApproved]);
+
+  useEffect(() => {
+    if (!isApproved) return;
+    getFeedbackList()
+      .then((data) => {
+        if (data) {
+          setFeedbackData({
+            results: Array.isArray(data.results) ? data.results : [],
+            summary: data.summary || { average_rating: null, total_reviews: 0 },
+          });
+        }
+      })
+      .catch(() => {});
   }, [isApproved]);
 
   useEffect(() => {
@@ -518,6 +535,65 @@ const DoctorDashboard = () => {
                           setActiveConsultationAppointment(selectedAppt)
                         }
                       />
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* ── PATIENT RATINGS & REVIEWS PANEL ──────────────── */}
+            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <div className="w-8 h-8 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-500">
+                    <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Patient Ratings &amp; Feedback</h3>
+                    <p className="text-[11px] text-slate-400">Real-time post-consultation patient reviews</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 px-3 py-1 rounded-full text-xs font-extrabold">
+                    <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
+                    {feedbackData.summary?.average_rating !== null && feedbackData.summary?.average_rating !== undefined
+                      ? `${feedbackData.summary.average_rating} / 5.0`
+                      : 'No ratings yet'}
+                  </span>
+                  <span className="text-xs font-semibold text-slate-400">
+                    ({feedbackData.summary?.total_reviews || 0} reviews)
+                  </span>
+                </div>
+              </div>
+
+              <div className="p-5">
+                {feedbackData.results.length === 0 ? (
+                  <p className="text-xs text-slate-400 text-center py-4 flex items-center justify-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-slate-300" />
+                    Patient feedback will appear here automatically once consultations are rated.
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {feedbackData.results.slice(0, 4).map((fb) => (
+                      <div key={fb.id} className="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 space-y-1.5 text-xs">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-800">{fb.patient_name || 'Patient'}</span>
+                          <div className="flex items-center gap-0.5">
+                            {[...Array(5)].map((_, i) => (
+                              <Star
+                                key={i}
+                                className={`w-3 h-3 ${i < fb.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'}`}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                        <p className="text-slate-600 line-clamp-2 italic">
+                          {fb.comment ? `"${fb.comment}"` : 'Rated without written comment.'}
+                        </p>
+                        <p className="text-[10px] text-slate-400 font-mono">
+                          {fb.appointment_date}
+                        </p>
+                      </div>
                     ))}
                   </div>
                 )}

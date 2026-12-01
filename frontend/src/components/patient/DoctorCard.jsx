@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { Stethoscope, Award, Briefcase, Check, Sparkles } from 'lucide-react';
+import { Stethoscope, Check, Star } from 'lucide-react';
 import Badge from '../common/Badge';
 import { formatDoctorName } from '../../utils/nameHelper';
 
@@ -56,6 +56,16 @@ const DoctorCard = ({ doctor, isSelected, onSelect }) => {
               <Stethoscope className="w-3.5 h-3.5 text-[#005A9C]" />
               {doctor.specialization}
             </p>
+            <div className="mt-1 flex items-center gap-1.5 text-[11px]">
+              {doctor.review_count > 0 && doctor.average_rating !== null ? (
+                <span className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 font-bold px-2 py-0.5 rounded-full">
+                  <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
+                  {doctor.average_rating} ({doctor.review_count})
+                </span>
+              ) : (
+                <span className="text-slate-400 font-medium">No reviews yet</span>
+              )}
+            </div>
           </div>
         </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   MessageSquare,
@@ -9,99 +9,19 @@ import {
   Filter,
   CheckCircle2,
   Clock,
-  User,
-  Stethoscope,
-  Building,
-  MoreVertical,
   Reply,
-  ShieldCheck,
-  Send,
   X,
-  ThumbsUp,
-  Download,
   FileSpreadsheet,
   Printer,
+  RefreshCw,
+  Loader2,
 } from 'lucide-react';
 import AdminLayout from '../../components/admin/AdminLayout';
-import AdminComingSoon from '../../components/admin/AdminComingSoon';
-import Badge from '../../components/common/Badge';
+import Skeleton from '../../components/common/Skeleton';
+import EmptyState from '../../components/common/EmptyState';
+import { getFeedbackList, respondToFeedback } from '../../api/appointmentsApi';
 import { exportToCSV, printMedicalReport } from '../../utils/reportGenerator';
-
-// Initial realistic clinic patient feedback
-const INITIAL_REVIEWS = [
-  {
-    id: 1,
-    patientName: 'Ananya Sharma',
-    doctorName: 'Dr. Sarah Jenkins',
-    department: 'Cardiology',
-    rating: 5,
-    date: 'Sep 18, 2026',
-    comment:
-      'The ECG and consultation were carried out very smoothly. Dr. Jenkins explained the heart test results in simple terms and put my anxiety to rest. Outstanding care!',
-    status: 'Resolved',
-    adminNote: 'Thank you for your valuable feedback! Clinical team notified.',
-  },
-  {
-    id: 2,
-    patientName: 'Rahul Verma',
-    doctorName: 'Dr. Marcus Vance',
-    department: 'Neurology',
-    rating: 5,
-    date: 'Sep 17, 2026',
-    comment:
-      'AI symptom check before the appointment helped the neurologist prepare beforehand. Very punctual and professional hospital environment.',
-    status: 'Resolved',
-    adminNote: '',
-  },
-  {
-    id: 3,
-    patientName: 'Pooja Iyer',
-    doctorName: 'General OPD',
-    department: 'General Medicine',
-    rating: 2,
-    date: 'Sep 16, 2026',
-    comment:
-      'Pharmacy counter had a 25-minute wait time for antibiotic dispensing. Need faster billing queues during morning OPD rush.',
-    status: 'Under Review',
-    adminNote: 'Pharmacy head notified. Added an extra dispensing terminal.',
-  },
-  {
-    id: 4,
-    patientName: 'David Miller',
-    doctorName: 'Dr. Emily Chen',
-    department: 'Pediatrics',
-    rating: 5,
-    date: 'Sep 15, 2026',
-    comment:
-      'Very gentle with my 4-year-old child during vaccination. Pediatric ward was clean and child-friendly with cartoon walls.',
-    status: 'Resolved',
-    adminNote: '',
-  },
-  {
-    id: 5,
-    patientName: 'Sunita Rao',
-    doctorName: 'Emergency Triage',
-    department: 'Emergency Care',
-    rating: 4,
-    date: 'Sep 14, 2026',
-    comment:
-      'Ambulance response was fast (under 12 minutes). Emergency room nurses were attentive and IV drip started immediately.',
-    status: 'Resolved',
-    adminNote: '',
-  },
-  {
-    id: 6,
-    patientName: 'Vikram Patel',
-    doctorName: 'Billing Desk',
-    department: 'Billing & Invoicing',
-    rating: 3,
-    date: 'Sep 12, 2026',
-    comment:
-      'Insurance pre-authorization took a bit longer than expected. Digital invoice was accurate though.',
-    status: 'Under Review',
-    adminNote: 'Working with TPA desk to expedite approvals.',
-  },
-];
+import { formatDoctorName } from '../../utils/nameHelper';
 
 // Stat card with left accent border
 const StatCard = ({ label, value, icon: Icon, borderColor, iconBg, iconColor, subtext }) => (
@@ -122,13 +42,35 @@ const StatCard = ({ label, value, icon: Icon, borderColor, iconBg, iconColor, su
   </motion.div>
 );
 
+const formatReviewDate = (dateStr) => {
+  if (!dateStr) return '—';
+  try {
+    return new Date(dateStr).toLocaleDateString('en-IN', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    });
+  } catch {
+    return dateStr;
+  }
+};
+
 const AdminFeedbackPage = () => {
-  const [reviews, setReviews] = useState(INITIAL_REVIEWS);
+  const [reviews, setReviews] = useState([]);
+  const [summary, setSummary] = useState({
+    average_rating: null,
+    total_reviews: 0,
+    satisfaction_rate: 0,
+    open_grievances: 0,
+  });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [ratingFilter, setRatingFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [selectedReview, setSelectedReview] = useState(null);
   const [adminReplyText, setAdminReplyText] = useState('');
+  const [savingReply, setSavingReply] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
 
   const triggerToast = (msg) => {
@@ -136,33 +78,89 @@ const AdminFeedbackPage = () => {
     setTimeout(() => setToastMessage(''), 3500);
   };
 
+  const fetchFeedback = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await getFeedbackList();
+      setReviews(Array.isArray(data?.results) ? data.results : []);
+      if (data?.summary) {
+        setSummary(data.summary);
+      }
+    } catch (err) {
+      console.error('Failed to fetch feedback', err);
+      setError('Failed to load patient feedback. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchFeedback();
+  }, []);
+
+  // Derived filtered list
+  const filteredReviews = useMemo(() => {
+    const q = searchQuery.toLowerCase().trim();
+    return reviews.filter((item) => {
+      const patientName = (item.patient_name || '').toLowerCase();
+      const doctorName = (item.doctor_name || '').toLowerCase();
+      const deptName = (item.department_name || '').toLowerCase();
+      const comment = (item.comment || '').toLowerCase();
+
+      const matchesSearch =
+        !q ||
+        patientName.includes(q) ||
+        doctorName.includes(q) ||
+        deptName.includes(q) ||
+        comment.includes(q);
+
+      const matchesRating =
+        ratingFilter === 'ALL'
+          ? true
+          : ratingFilter === 'CRITICAL'
+          ? item.rating <= 2
+          : item.rating === Number(ratingFilter);
+
+      const matchesStatus =
+        statusFilter === 'ALL' ? true : item.status === statusFilter;
+
+      return matchesSearch && matchesRating && matchesStatus;
+    });
+  }, [reviews, searchQuery, ratingFilter, statusFilter]);
+
   /* ── Export Handlers ─────────────────────────────────────── */
   const handleExportPDF = () => {
     if (!reviews.length) return;
-    const avgRating = reviews.length
-      ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
-      : '0.0';
-    const resolvedCount = reviews.filter((r) => r.status === 'Resolved').length;
-    const criticalCount = reviews.filter((r) => r.rating <= 2).length;
     const toExport = filteredReviews.length ? filteredReviews : reviews;
+    const resolvedCount = reviews.filter((r) => r.status === 'RESOLVED').length;
+    const criticalCount = reviews.filter((r) => r.rating <= 2).length;
+
     printMedicalReport({
       title: 'Patient Feedback & Ratings Report',
-      subtitle: `Exported on ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}`,
+      subtitle: `Exported on ${new Date().toLocaleDateString('en-IN', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })}`,
       summaryCards: [
-        { label: 'Total Reviews', value: reviews.length },
-        { label: 'Average Rating', value: `${avgRating} / 5` },
+        { label: 'Total Reviews', value: summary.total_reviews },
+        {
+          label: 'Average Rating',
+          value: summary.average_rating !== null ? `${summary.average_rating} / 5` : '—',
+        },
         { label: 'Resolved', value: resolvedCount },
-        { label: 'Critical (≤2★)', value: criticalCount },
+        { label: 'Critical (<=2★)', value: criticalCount },
       ],
-      columns: ['Patient', 'Doctor / Dept', 'Department', 'Rating', 'Status', 'Date', 'Comment'],
+      columns: ['Patient', 'Doctor', 'Department', 'Rating', 'Status', 'Date', 'Comment'],
       data: toExport.map((r) => [
-        r.patientName,
-        r.doctorName,
-        r.department,
+        r.patient_name || 'Patient',
+        formatDoctorName(r.doctor_name),
+        r.department_name || 'General',
         `${r.rating} / 5`,
-        r.status,
-        r.date,
-        r.comment.slice(0, 80) + (r.comment.length > 80 ? '…' : ''),
+        r.status === 'RESOLVED' ? 'Resolved' : 'Under Review',
+        formatReviewDate(r.created_at),
+        (r.comment || 'No comment').slice(0, 80) + ((r.comment || '').length > 80 ? '…' : ''),
       ]),
       facilityName: 'MediFlow AI Hospital',
     });
@@ -173,56 +171,55 @@ const AdminFeedbackPage = () => {
     const toExport = filteredReviews.length ? filteredReviews : reviews;
     exportToCSV(
       `feedback_report_${new Date().toISOString().slice(0, 10)}`,
-      ['Patient Name', 'Doctor / Service', 'Department', 'Rating (out of 5)', 'Status', 'Date', 'Comment', 'Admin Note'],
+      ['Patient Name', 'Doctor', 'Department', 'Rating (out of 5)', 'Status', 'Date', 'Comment', 'Admin Note'],
       toExport.map((r) => [
-        r.patientName,
-        r.doctorName,
-        r.department,
+        r.patient_name || 'Patient',
+        formatDoctorName(r.doctor_name),
+        r.department_name || 'General',
         r.rating,
-        r.status,
-        r.date,
-        r.comment,
-        r.adminNote || '',
+        r.status === 'RESOLVED' ? 'Resolved' : 'Under Review',
+        formatReviewDate(r.created_at),
+        r.comment || '',
+        r.admin_note || '',
       ])
     );
   };
 
-
-
-  // Filter reviews
-  const filteredReviews = reviews.filter((item) => {
-    const q = searchQuery.toLowerCase();
-    const matchesSearch =
-      item.patientName.toLowerCase().includes(q) ||
-      item.doctorName.toLowerCase().includes(q) ||
-      item.department.toLowerCase().includes(q) ||
-      item.comment.toLowerCase().includes(q);
-
-    const matchesRating =
-      ratingFilter === 'ALL'
-        ? true
-        : ratingFilter === 'CRITICAL'
-        ? item.rating <= 2
-        : item.rating === Number(ratingFilter);
-
-    const matchesStatus = statusFilter === 'ALL' ? true : item.status === statusFilter;
-
-    return matchesSearch && matchesRating && matchesStatus;
-  });
-
   const openModal = (review) => {
     setSelectedReview(review);
-    setAdminReplyText(review.adminNote || '');
+    setAdminReplyText(review.admin_note || '');
   };
 
-  const handleResolveReview = (id) => {
-    setReviews((prev) =>
-      prev.map((r) =>
-        r.id === id ? { ...r, status: 'Resolved', adminNote: adminReplyText } : r
-      )
-    );
-    setSelectedReview(null);
-    triggerToast('Review response saved & marked as resolved!');
+  const handleResolveReview = async (id) => {
+    setSavingReply(true);
+    setError('');
+    try {
+      const res = await respondToFeedback(id, {
+        admin_note: adminReplyText.trim(),
+        status: 'RESOLVED',
+      });
+      const updated = res?.feedback;
+      setReviews((prev) =>
+        prev.map((r) =>
+          r.id === id
+            ? updated || { ...r, status: 'RESOLVED', admin_note: adminReplyText.trim() }
+            : r
+        )
+      );
+      setSummary((prev) => {
+        const wasOpen = selectedReview?.status === 'UNDER_REVIEW';
+        return {
+          ...prev,
+          open_grievances: wasOpen ? Math.max(0, (prev.open_grievances || 1) - 1) : prev.open_grievances,
+        };
+      });
+      setSelectedReview(null);
+      triggerToast('Review response saved & marked as resolved!');
+    } catch (err) {
+      setError(err.response?.data?.detail || 'Failed to save feedback response.');
+    } finally {
+      setSavingReply(false);
+    }
   };
 
   return (
@@ -235,11 +232,19 @@ const AdminFeedbackPage = () => {
               Feedback &amp; Reviews
             </h2>
             <p className="text-sm text-slate-500 mt-0.5">
-              Patient Experience, Clinical Quality Ratings &amp; Grievance Redressal
+              Live Patient Experience, Doctor Ratings &amp; Grievance Redressal
             </p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={fetchFeedback}
+              disabled={loading}
+              className="inline-flex items-center gap-2 px-3.5 py-2 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 bg-white hover:bg-slate-50 transition-colors shadow-sm disabled:opacity-40"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
             <button
               onClick={handleExportPDF}
               disabled={!reviews.length}
@@ -274,136 +279,72 @@ const AdminFeedbackPage = () => {
           )}
         </AnimatePresence>
 
-        {/* ── 1. Top Stats Cards Row ───────────────────────── */}
+        {error && (
+          <div className="bg-rose-50 border border-rose-200 text-rose-700 px-4 py-3 rounded-xl text-sm font-semibold flex items-center gap-2.5">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* ── 1. Top Stats Cards Row (100% Real DB Metrics) ──── */}
         <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
           <StatCard
             label="Average Rating"
-            value="4.8 / 5.0"
+            value={summary.average_rating !== null ? `${summary.average_rating} / 5.0` : '—'}
             icon={Star}
             borderColor="bg-amber-400"
             iconBg="bg-amber-50"
             iconColor="text-amber-500"
-            subtext="Based on 148 verified visits"
+            subtext={`Based on ${summary.total_reviews} verified consultation(s)`}
           />
           <StatCard
             label="Total Reviews"
-            value={reviews.length + 142}
+            value={summary.total_reviews}
             icon={MessageSquare}
             borderColor="bg-blue-500"
             iconBg="bg-blue-50"
             iconColor="text-blue-600"
-            subtext="Patients &amp; staff feedback"
+            subtext="Completed patient consultations"
           />
           <StatCard
             label="Patient Satisfaction"
-            value="94%"
+            value={summary.total_reviews > 0 ? `${summary.satisfaction_rate}%` : '—'}
             icon={HeartHandshake}
             borderColor="bg-emerald-500"
             iconBg="bg-emerald-50"
             iconColor="text-emerald-600"
-            subtext="Positive clinical sentiment"
+            subtext="4★ & 5★ positive ratings"
           />
           <StatCard
             label="Open Grievances"
-            value={reviews.filter((r) => r.status === 'Under Review').length}
+            value={summary.open_grievances}
             icon={AlertCircle}
             borderColor="bg-rose-500"
             iconBg="bg-rose-50"
             iconColor="text-rose-600"
-            subtext="Pending quality follow-up"
+            subtext="Pending admin review"
           />
         </div>
 
-        {/* ── 2. Category Satisfaction Breakdown ───────────── */}
-        <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-6 space-y-4">
-          <h3 className="text-sm font-bold text-slate-900 border-b border-slate-100 pb-3">
-            Clinical Quality &amp; Department Performance Score
-          </h3>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Metric 1 */}
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/60 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-700">Physician Care</span>
-                <span className="font-extrabold text-amber-600 flex items-center gap-1">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  4.9
-                </span>
-              </div>
-              <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                <div className="bg-[#0EA5C9] h-full rounded-full w-[98%]" />
-              </div>
-              <p className="text-[10px] text-slate-400">Diagnosis clarity &amp; listening</p>
-            </div>
-
-            {/* Metric 2 */}
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/60 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-700">Nursing &amp; Ward Care</span>
-                <span className="font-extrabold text-amber-600 flex items-center gap-1">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  4.7
-                </span>
-              </div>
-              <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                <div className="bg-teal-500 h-full rounded-full w-[94%]" />
-              </div>
-              <p className="text-[10px] text-slate-400">Inpatient attentiveness</p>
-            </div>
-
-            {/* Metric 3 */}
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/60 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-700">Facility &amp; Cleanliness</span>
-                <span className="font-extrabold text-amber-600 flex items-center gap-1">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  4.8
-                </span>
-              </div>
-              <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                <div className="bg-emerald-500 h-full rounded-full w-[96%]" />
-              </div>
-              <p className="text-[10px] text-slate-400">Hygiene &amp; sanitized wards</p>
-            </div>
-
-            {/* Metric 4 */}
-            <div className="p-4 rounded-xl bg-slate-50/70 border border-slate-200/60 space-y-2">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-bold text-slate-700">MediFlow AI Assistant</span>
-                <span className="font-extrabold text-amber-600 flex items-center gap-1">
-                  <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                  4.9
-                </span>
-              </div>
-              <div className="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
-                <div className="bg-purple-500 h-full rounded-full w-[98%]" />
-              </div>
-              <p className="text-[10px] text-slate-400">Scheduling &amp; triage accuracy</p>
-            </div>
-          </div>
-        </div>
-
-        {/* ── 3. Patient Reviews Table & Directory ─────────── */}
+        {/* ── 2. Patient Reviews Table & Directory ─────────── */}
         <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
           {/* Toolbar */}
           <div className="flex flex-wrap items-center justify-between gap-4 p-4 sm:px-6 border-b border-slate-100">
-            {/* Search Input */}
             <div className="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 w-full sm:w-72">
               <Search className="w-4 h-4 text-slate-400 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search reviews, doctors..."
+                placeholder="Search reviews, doctors, patients..."
                 className="bg-transparent text-sm text-slate-700 placeholder:text-slate-400 focus:outline-none w-full"
               />
             </div>
 
-            {/* Filter Dropdowns */}
             <div className="flex flex-wrap items-center gap-2.5">
               <div className="flex items-center gap-1.5 text-xs text-slate-500 font-semibold">
                 <Filter className="w-3.5 h-3.5 text-slate-400" />
-                <span>Rating:</span>
+                <span>Filter:</span>
               </div>
               <select
                 value={ratingFilter}
@@ -423,109 +364,127 @@ const AdminFeedbackPage = () => {
                 className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 focus:outline-none"
               >
                 <option value="ALL">All Status</option>
-                <option value="Resolved">Resolved</option>
-                <option value="Under Review">Under Review</option>
+                <option value="UNDER_REVIEW">Under Review</option>
+                <option value="RESOLVED">Resolved</option>
               </select>
             </div>
           </div>
 
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs text-slate-600">
-              <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[11px] border-b border-slate-200">
-                <tr>
-                  <th className="px-6 py-4">Patient</th>
-                  <th className="px-6 py-4">Specialty &amp; Doctor</th>
-                  <th className="px-6 py-4">Rating</th>
-                  <th className="px-6 py-4">Comment</th>
-                  <th className="px-6 py-4">Date</th>
-                  <th className="px-6 py-4">Status</th>
-                  <th className="px-6 py-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {filteredReviews.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="px-6 py-4 font-bold text-slate-800 whitespace-nowrap">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-[11px] font-bold">
-                          {item.patientName[0]}
-                        </div>
-                        <span>{item.patientName}</span>
-                      </div>
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <p className="font-bold text-slate-800">{item.department}</p>
-                      <p className="text-[11px] text-slate-400">{item.doctorName}</p>
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="flex items-center gap-1 text-amber-500">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className={`w-3.5 h-3.5 ${
-                              i < item.rating
-                                ? 'fill-amber-400 text-amber-400'
-                                : 'text-slate-200'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                    </td>
-
-                    <td className="px-6 py-4 max-w-xs">
-                      <p className="text-slate-700 font-medium line-clamp-2 leading-relaxed">
-                        "{item.comment}"
-                      </p>
-                      {item.adminNote && (
-                        <span className="text-[10px] text-[#0EA5C9] font-bold block mt-1">
-                          ✓ Admin note attached
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4 text-slate-400 whitespace-nowrap font-mono text-[11px]">
-                      {item.date}
-                    </td>
-
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {item.status === 'Resolved' ? (
-                        <span className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] px-2.5 py-1 rounded-full font-bold">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                          Resolved
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-[10px] px-2.5 py-1 rounded-full font-bold">
-                          <Clock className="w-3 h-3 text-amber-600" />
-                          Under Review
-                        </span>
-                      )}
-                    </td>
-
-                    <td className="px-6 py-4 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => openModal(item)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:border-[#0EA5C9] text-[#0EA5C9] font-bold rounded-xl shadow-2xs hover:bg-sky-50/50 transition-colors"
-                      >
-                        <Reply className="w-3.5 h-3.5" />
-                        Respond
-                      </button>
-                    </td>
+          {/* Table Body */}
+          {loading ? (
+            <div className="p-6 space-y-3">
+              <Skeleton className="h-14 rounded-xl" />
+              <Skeleton className="h-14 rounded-xl" />
+              <Skeleton className="h-14 rounded-xl" />
+            </div>
+          ) : filteredReviews.length === 0 ? (
+            <div className="p-8">
+              <EmptyState
+                icon={MessageSquare}
+                title={reviews.length === 0 ? 'No patient feedback yet' : 'No matching feedback entries'}
+                description={
+                  reviews.length === 0
+                    ? 'Once doctors complete consultations, patients receive an automatic prompt to rate their doctor and share feedback.'
+                    : 'Try adjusting your search query or rating/status filters.'
+                }
+              />
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs text-slate-600">
+                <thead className="bg-slate-50 text-slate-500 uppercase font-bold text-[11px] border-b border-slate-200">
+                  <tr>
+                    <th className="px-6 py-4">Patient</th>
+                    <th className="px-6 py-4">Specialty &amp; Doctor</th>
+                    <th className="px-6 py-4">Rating</th>
+                    <th className="px-6 py-4">Comment</th>
+                    <th className="px-6 py-4">Date</th>
+                    <th className="px-6 py-4">Status</th>
+                    <th className="px-6 py-4 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filteredReviews.map((item) => (
+                    <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
+                      <td className="px-6 py-4 font-bold text-slate-800 whitespace-nowrap">
+                        <div className="flex items-center gap-2.5">
+                          <div className="w-7 h-7 rounded-full bg-slate-100 text-slate-700 flex items-center justify-center text-[11px] font-bold">
+                            {(item.patient_name || 'P').charAt(0).toUpperCase()}
+                          </div>
+                          <span>{item.patient_name || 'Patient'}</span>
+                        </div>
+                      </td>
+
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <p className="font-bold text-slate-800">{item.department_name || 'General'}</p>
+                        <p className="text-[11px] text-slate-400">{formatDoctorName(item.doctor_name)}</p>
+                      </td>
+
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center gap-1 text-amber-500">
+                          {[...Array(5)].map((_, i) => (
+                            <Star
+                              key={i}
+                              className={`w-3.5 h-3.5 ${
+                                i < item.rating ? 'fill-amber-400 text-amber-400' : 'text-slate-200'
+                              }`}
+                            />
+                          ))}
+                        </div>
+                      </td>
+
+                      <td className="px-6 py-4 max-w-xs">
+                        <p className="text-slate-700 font-medium line-clamp-2 leading-relaxed">
+                          {item.comment ? `"${item.comment}"` : <span className="text-slate-400 italic">No written comment</span>}
+                        </p>
+                        {item.admin_note && (
+                          <span className="text-[10px] text-[#0EA5C9] font-bold block mt-1">
+                            ✓ Admin note attached
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-6 py-4 text-slate-400 whitespace-nowrap font-mono text-[11px]">
+                        {formatReviewDate(item.created_at)}
+                      </td>
+
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        {item.status === 'RESOLVED' ? (
+                          <span className="inline-flex items-center gap-1 bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] px-2.5 py-1 rounded-full font-bold">
+                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                            Resolved
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 bg-amber-50 border border-amber-200 text-amber-700 text-[10px] px-2.5 py-1 rounded-full font-bold">
+                            <Clock className="w-3 h-3 text-amber-600" />
+                            Under Review
+                          </span>
+                        )}
+                      </td>
+
+                      <td className="px-6 py-4 text-right whitespace-nowrap">
+                        <button
+                          onClick={() => openModal(item)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-slate-200 hover:border-[#0EA5C9] text-[#0EA5C9] font-bold rounded-xl shadow-2xs hover:bg-sky-50/50 transition-colors"
+                        >
+                          <Reply className="w-3.5 h-3.5" />
+                          Respond
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
           <div className="p-4 border-t border-slate-100 text-xs text-slate-400 flex items-center justify-between">
             <span>Showing {filteredReviews.length} feedback entries</span>
-            <span className="font-medium text-slate-500">MediFlow Patient Experience Log</span>
+            <span className="font-medium text-slate-500">Live MediFlow Patient Experience Log</span>
           </div>
         </div>
 
-        {/* ── 4. Feedback Response Modal ────────────────────── */}
+        {/* ── 3. Feedback Response Modal ────────────────────── */}
         <AnimatePresence>
           {selectedReview && (
             <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs">
@@ -542,15 +501,16 @@ const AdminFeedbackPage = () => {
                     </div>
                     <div>
                       <h3 className="text-base font-bold text-slate-900">
-                        Review from {selectedReview.patientName}
+                        Review from {selectedReview.patient_name || 'Patient'}
                       </h3>
                       <p className="text-[11px] text-slate-400">
-                        {selectedReview.department} &bull; {selectedReview.doctorName}
+                        {selectedReview.department_name || 'General'} &bull; {formatDoctorName(selectedReview.doctor_name)}
                       </p>
                     </div>
                   </div>
                   <button
                     onClick={() => setSelectedReview(null)}
+                    disabled={savingReply}
                     className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600"
                   >
                     <X className="w-4 h-4" />
@@ -558,7 +518,6 @@ const AdminFeedbackPage = () => {
                 </div>
 
                 <div className="space-y-4 text-xs">
-                  {/* Patient Statement */}
                   <div className="p-4 bg-slate-50 rounded-xl border border-slate-200/80 space-y-1.5">
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-slate-700">Patient Comment</span>
@@ -569,18 +528,17 @@ const AdminFeedbackPage = () => {
                       </div>
                     </div>
                     <p className="text-slate-600 italic leading-relaxed">
-                      "{selectedReview.comment}"
+                      {selectedReview.comment ? `"${selectedReview.comment}"` : 'No written comment provided.'}
                     </p>
                   </div>
 
-                  {/* Admin Resolution Note */}
                   <div className="space-y-1.5">
                     <label className="font-bold text-slate-700 block">
                       Administrative Action / Redressal Note
                     </label>
                     <textarea
                       rows={3}
-                      placeholder="Write response or internal action taken..."
+                      placeholder="Write response or action taken for the patient..."
                       value={adminReplyText}
                       onChange={(e) => setAdminReplyText(e.target.value)}
                       className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 font-medium focus:bg-white focus:outline-none focus:border-[#0EA5C9]"
@@ -591,6 +549,7 @@ const AdminFeedbackPage = () => {
                 <div className="flex items-center justify-end gap-2.5 pt-2">
                   <button
                     type="button"
+                    disabled={savingReply}
                     onClick={() => setSelectedReview(null)}
                     className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 font-bold rounded-xl text-xs"
                   >
@@ -598,10 +557,12 @@ const AdminFeedbackPage = () => {
                   </button>
                   <button
                     type="button"
+                    disabled={savingReply}
                     onClick={() => handleResolveReview(selectedReview.id)}
-                    className="px-5 py-2 bg-[#0EA5C9] hover:bg-[#0b8cb0] text-white font-bold rounded-xl text-xs shadow-xs"
+                    className="px-5 py-2 bg-[#0EA5C9] hover:bg-[#0b8cb0] text-white font-bold rounded-xl text-xs shadow-xs inline-flex items-center gap-1.5 disabled:opacity-50"
                   >
-                    Mark as Resolved
+                    {savingReply && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {savingReply ? 'Saving...' : 'Mark as Resolved'}
                   </button>
                 </div>
               </motion.div>

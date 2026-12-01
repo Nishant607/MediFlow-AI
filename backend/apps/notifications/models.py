@@ -10,6 +10,9 @@ class Notification(models.Model):
         ('APPOINTMENT_REMINDER', 'Appointment Reminder'),
         ('DOCTOR_PENDING_APPROVAL', 'Doctor Pending Approval'),
         ('DOCTOR_APPROVED', 'Doctor Approved'),
+        ('FEEDBACK_REQUEST', 'Feedback Request'),
+        ('FEEDBACK_SUBMITTED', 'Feedback Submitted'),
+        ('FEEDBACK_RESOLVED', 'Feedback Resolved'),
     )
 
     user = models.ForeignKey(

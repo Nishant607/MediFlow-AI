@@ -659,3 +659,120 @@ def send_doctor_approved_notification(doctor_profile_id):
             plain_text=f"{msg}\n\nAccess your Doctor Dashboard: {PORTAL_URL}/doctor/dashboard",
             html_content=html_body
         )
+
+
+@shared_task
+def send_feedback_request_notification(appointment_id):
+    """Notifies patient (in-app + email) immediately after consultation completion to rate their doctor."""
+    try:
+        appointment = Appointment.objects.select_related(
+            'patient__user',
+            'doctor__user',
+            'doctor__department'
+        ).get(pk=appointment_id)
+    except Appointment.DoesNotExist:
+        return
+
+    patient_user = appointment.patient.user
+    doctor_user = getattr(appointment.doctor, 'user', None)
+    patient_name = patient_user.full_name or patient_user.email
+    doctor_name = doctor_user.full_name if doctor_user else 'Doctor'
+    department_name = appointment.doctor.department.name if appointment.doctor.department else 'General'
+    date_str = str(appointment.appointment_date)
+
+    msg = f"Your consultation with Dr. {doctor_name} on {date_str} is complete. Please rate your experience!"
+    Notification.objects.create(
+        user=patient_user,
+        notification_type='FEEDBACK_REQUEST',
+        message=msg
+    )
+
+    if patient_user.email:
+        rate_url = f"{PORTAL_URL}/patient/appointments?tab=past&rate={appointment.id}"
+        html_body = _render_email_html(
+            title="How Was Your Consultation?",
+            subtitle=f"Hello <strong>{patient_name}</strong>, thank you for visiting MediFlow AI. We'd love your quick feedback on your visit with <strong>Dr. {doctor_name}</strong>.",
+            badge_text="FEEDBACK",
+            badge_color="#f59e0b",
+            rows=[
+                ("Doctor", f"Dr. {doctor_name}"),
+                ("Department", department_name),
+                ("Visit Date", date_str),
+            ],
+            footer_note="Your 1–5 star rating helps Dr. " + doctor_name + " and our clinical quality team continuously improve patient care.",
+            action_url=rate_url,
+            action_text="Rate & Review Visit"
+        )
+        dispatch_email(
+            recipient_email=patient_user.email,
+            subject=f"Rate Your Visit with Dr. {doctor_name} — MediFlow AI",
+            plain_text=f"{msg}\n\nSubmit your rating here: {rate_url}",
+            html_content=html_body
+        )
+
+
+@shared_task
+def send_feedback_submitted_notification(feedback_id):
+    """Notifies the Doctor and Admins (in-app + email on critical reviews) when a patient submits feedback."""
+    from apps.appointments.models import AppointmentFeedback
+    from apps.users.models import User
+
+    try:
+        fb = AppointmentFeedback.objects.select_related(
+            'patient__user',
+            'doctor__user',
+            'doctor__department',
+            'appointment'
+        ).get(pk=feedback_id)
+    except AppointmentFeedback.DoesNotExist:
+        return
+
+    patient_name = fb.patient.user.full_name or fb.patient.user.email
+    doctor_user = fb.doctor.user
+    doctor_name = doctor_user.full_name if doctor_user else 'Doctor'
+    department_name = fb.doctor.department.name if fb.doctor.department else 'General'
+
+    # 1. Notify the Doctor
+    if doctor_user:
+        Notification.objects.create(
+            user=doctor_user,
+            notification_type='FEEDBACK_SUBMITTED',
+            message=f"Patient {patient_name} rated their visit {fb.rating}/5★."
+        )
+
+    # 2. Notify all active Admins (in-app + email via Brevo)
+    admins = User.objects.filter(role='admin', is_active=True)
+    is_critical = fb.rating <= 2
+    prefix = "Critical Review Alert" if is_critical else "New Patient Feedback"
+    admin_msg = f"{prefix}: {patient_name} rated Dr. {doctor_name} ({fb.rating}/5★)."
+
+    html_body = _render_email_html(
+        title=f"{prefix} ({fb.rating} / 5 ★)",
+        subtitle=f"<strong>{patient_name}</strong> submitted feedback following their consultation with <strong>Dr. {doctor_name}</strong>.",
+        badge_text="CRITICAL" if is_critical else "FEEDBACK",
+        badge_color="#ef4444" if is_critical else "#0284c7",
+        rows=[
+            ("Patient", patient_name),
+            ("Doctor", f"Dr. {doctor_name}"),
+            ("Department", department_name),
+            ("Rating", f"{fb.rating} / 5 Stars"),
+            ("Comment", fb.comment or "No written comment provided."),
+        ],
+        footer_note="Review and resolve this patient feedback from the Admin Feedback & Quality Console.",
+        action_url=f"{PORTAL_URL}/admin/feedback",
+        action_text="Open Feedback Console"
+    )
+
+    for admin_user in admins:
+        Notification.objects.create(
+            user=admin_user,
+            notification_type='FEEDBACK_SUBMITTED',
+            message=admin_msg
+        )
+        if admin_user.email:
+            dispatch_email(
+                recipient_email=admin_user.email,
+                subject=f"{prefix}: {fb.rating}★ for Dr. {doctor_name}",
+                plain_text=f"{admin_msg}\nComment: {fb.comment}\n\nManage at: {PORTAL_URL}/admin/feedback",
+                html_content=html_body
+            )

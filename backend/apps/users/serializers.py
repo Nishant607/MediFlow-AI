@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.db import transaction
+from django.db.models import Avg, Count
 from apps.users.models import User
 from apps.patients.models import PatientProfile
 from apps.doctors.models import DoctorProfile
@@ -34,6 +35,8 @@ class DoctorProfileSerializer(serializers.ModelSerializer):
     department = DepartmentSerializer(read_only=True)
     department_detail = DepartmentSerializer(source='department', read_only=True)
     user_detail = serializers.SerializerMethodField()
+    average_rating = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
     department_id = serializers.PrimaryKeyRelatedField(
         queryset=Department.objects.all(),
         source='department',
@@ -54,8 +57,24 @@ class DoctorProfileSerializer(serializers.ModelSerializer):
             'department_detail',
             'user_detail',
             'available_time',
-            'is_approved'
+            'is_approved',
+            'average_rating',
+            'review_count',
         )
+
+    def _get_rating_stats(self, obj):
+        cache_attr = '_cached_rating_stats'
+        if not hasattr(obj, cache_attr):
+            agg = obj.feedbacks.aggregate(avg=Avg('rating'), cnt=Count('id'))
+            setattr(obj, cache_attr, agg)
+        return getattr(obj, cache_attr)
+
+    def get_average_rating(self, obj):
+        avg = self._get_rating_stats(obj).get('avg')
+        return round(float(avg), 1) if avg is not None else None
+
+    def get_review_count(self, obj):
+        return self._get_rating_stats(obj).get('cnt') or 0
 
     def get_user_detail(self, obj):
         if not hasattr(obj, 'user') or obj.user is None:

@@ -35,3 +35,18 @@ export const getAllAppointments = async (params = {}) => {
   const response = await axiosClient.get('/appointments/all/', { params });
   return response.data;
 };
+
+export const submitAppointmentFeedback = async (appointmentId, payload) => {
+  const response = await axiosClient.post(`/appointments/${appointmentId}/feedback/`, payload);
+  return response.data;
+};
+
+export const getFeedbackList = async (params = {}) => {
+  const response = await axiosClient.get('/appointments/feedback/', { params });
+  return response.data;
+};
+
+export const respondToFeedback = async (feedbackId, payload) => {
+  const response = await axiosClient.patch(`/appointments/feedback/${feedbackId}/respond/`, payload);
+  return response.data;
+};
