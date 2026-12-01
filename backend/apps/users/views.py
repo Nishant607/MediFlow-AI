@@ -1,7 +1,6 @@
 from datetime import timedelta
+import logging
 import secrets
-from django.core.mail import send_mail
-from django.conf import settings
 from rest_framework import generics, status, views
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -286,12 +285,18 @@ class ForgotPasswordView(views.APIView):
                 f'</html>'
             )
             from apps.notifications.email_service import dispatch_email
-            dispatch_email(
+            email_sent = dispatch_email(
                 recipient_email=user.email,
                 subject=subject,
                 plain_text=plain_message,
                 html_content=html_message
             )
+
+            if not email_sent:
+                logging.getLogger(__name__).warning("Password reset OTP email dispatch failed for %s", user.email)
+                return Response({
+                    'detail': 'Unable to send verification email right now. Please try again in a moment.'
+                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
 
             return Response({
                 'message': 'A 6-digit verification code has been sent to your registered email address.'

@@ -1,6 +1,5 @@
 from datetime import timedelta
 from celery import shared_task
-from django.core.mail import send_mail
 from django.conf import settings
 from django.utils import timezone
 
@@ -313,13 +312,11 @@ Hospital Helpline: 102 | MediFlow AI Healthcare
         action_text="Book New Appointment"
     )
 
-    send_mail(
+    dispatch_email(
+        recipient_email=patient_user.email,
         subject=patient_subject,
-        message=patient_text_body,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[patient_user.email],
-        fail_silently=True,
-        html_message=patient_html
+        plain_text=patient_text_body,
+        html_content=patient_html
     )
 
     # Notify doctor
@@ -345,14 +342,13 @@ Hospital Helpline: 102 | MediFlow AI Healthcare
             action_url=f"{PORTAL_URL}/doctor/appointments",
             action_text="View Schedule"
         )
-        send_mail(
-            subject="Appointment Cancellation",
-            message=doc_message,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[doctor_user.email],
-            fail_silently=True,
-            html_message=doc_html
-        )
+        if doctor_user.email:
+            dispatch_email(
+                recipient_email=doctor_user.email,
+                subject="Appointment Cancellation",
+                plain_text=doc_message,
+                html_content=doc_html
+            )
 
 
 @shared_task
@@ -391,13 +387,11 @@ def send_invoice_generated_notification(invoice_id):
         action_text="View Invoice & Pay"
     )
 
-    send_mail(
+    dispatch_email(
+        recipient_email=patient_user.email,
         subject="Invoice Generated",
-        message=message,
-        from_email=settings.DEFAULT_FROM_EMAIL,
-        recipient_list=[patient_user.email],
-        fail_silently=True,
-        html_message=invoice_html
+        plain_text=message,
+        html_content=invoice_html
     )
 
 
@@ -480,13 +474,11 @@ MediFlow AI Healthcare
             action_text="View in Portal"
         )
 
-        send_mail(
+        dispatch_email(
+            recipient_email=patient_user.email,
             subject=patient_subject,
-            message=patient_text_body,
-            from_email=settings.DEFAULT_FROM_EMAIL,
-            recipient_list=[patient_user.email],
-            fail_silently=True,
-            html_message=patient_html
+            plain_text=patient_text_body,
+            html_content=patient_html
         )
 
         # 3. Detailed Doctor Reminder Email
@@ -531,13 +523,11 @@ MediFlow AI Clinical Suite
                 action_text="Open Doctor Portal"
             )
 
-            send_mail(
+            dispatch_email(
+                recipient_email=doctor_user.email,
                 subject=doc_subject,
-                message=doc_text_body,
-                from_email=settings.DEFAULT_FROM_EMAIL,
-                recipient_list=[doctor_user.email],
-                fail_silently=True,
-                html_message=doc_html
+                plain_text=doc_text_body,
+                html_content=doc_html
             )
 
         reminders_sent += 1
