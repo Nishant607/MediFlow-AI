@@ -331,3 +331,75 @@ class NotificationsTests(TestCase):
         self.assertIn("14:00", doc_mail.body)
         self.assertTrue(len(doc_mail.alternatives) > 0)
 
+    def test_doctor_registration_notifies_admin_in_app_and_email_plus_doctor_pending(self):
+        from django.core import mail
+        mail.outbox = []
+
+        client = APIClient()
+        res = client.post('/api/auth/register/doctor/', {
+            'email': 'newdoc_notify@example.com',
+            'name': 'Dr. Meera Joshi',
+            'password': 'Password123!',
+            'specialization': 'Dermatology',
+            'experience_years': 6,
+            'qualification': 'MBBS, MD',
+            'department': self.dept.id,
+        }, format='json')
+        self.assertEqual(res.status_code, status.HTTP_201_CREATED)
+
+        # Admin gets in-app notification
+        admin_notif = Notification.objects.filter(
+            user=self.admin_user,
+            notification_type='DOCTOR_PENDING_APPROVAL'
+        ).first()
+        self.assertIsNotNone(admin_notif)
+        self.assertIn('Dr. Meera Joshi', admin_notif.message)
+
+        # Registering doctor gets pending confirmation notification
+        new_doc_user = User.objects.get(email='newdoc_notify@example.com')
+        doc_notif = Notification.objects.filter(
+            user=new_doc_user,
+            notification_type='DOCTOR_PENDING_APPROVAL'
+        ).first()
+        self.assertIsNotNone(doc_notif)
+        self.assertIn('pending admin approval', doc_notif.message.lower())
+
+        # Admin receives email alert
+        admin_mail = next((m for m in mail.outbox if self.admin_user.email in m.to), None)
+        self.assertIsNotNone(admin_mail)
+        self.assertIn('Pending Doctor Approval', admin_mail.subject)
+        self.assertIn('Dr. Meera Joshi', admin_mail.body)
+
+    def test_doctor_approval_notifies_doctor(self):
+        from django.core import mail
+        pending_user = User.objects.create_user(
+            email='pending_doc@example.com',
+            password='Password123!',
+            role='doctor',
+            full_name='Dr. Karan Mehta'
+        )
+        pending_profile = DoctorProfile.objects.create(
+            user=pending_user,
+            department=self.dept,
+            specialization='Orthopedics',
+            experience_years=4,
+            qualification='MS Ortho',
+            is_approved=False
+        )
+        mail.outbox = []
+
+        res = self.client_admin.patch(f'/api/doctors/{pending_profile.id}/approve/')
+        self.assertEqual(res.status_code, status.HTTP_200_OK)
+
+        doc_notif = Notification.objects.filter(
+            user=pending_user,
+            notification_type='DOCTOR_APPROVED'
+        ).first()
+        self.assertIsNotNone(doc_notif)
+        self.assertIn('approved', doc_notif.message.lower())
+
+        doc_mail = next((m for m in mail.outbox if pending_user.email in m.to), None)
+        self.assertIsNotNone(doc_mail)
+        self.assertIn('Approved', doc_mail.subject)
+
+

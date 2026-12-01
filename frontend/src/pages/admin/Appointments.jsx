@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Calendar as CalendarIcon,
@@ -37,11 +38,37 @@ const statusBadge = (status) => {
 };
 
 const AdminAppointmentsPage = () => {
-  const [viewMode, setViewMode] = useState('calendar'); // 'calendar' | 'list'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialView = searchParams.get('view') === 'list' ? 'list' : 'calendar';
+  const initialTodayOnly = searchParams.get('filter') === 'today';
+
+  const [viewMode, setViewMode] = useState(initialView); // 'calendar' | 'list'
+  const [todayOnly, setTodayOnly] = useState(initialTodayOnly);
   const [stats, setStats] = useState(null);
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentWeekOffset, setCurrentWeekOffset] = useState(0);
+
+  useEffect(() => {
+    const viewParam = searchParams.get('view');
+    if (viewParam === 'list' || viewParam === 'calendar') {
+      setViewMode(viewParam);
+    }
+    setTodayOnly(searchParams.get('filter') === 'today');
+  }, [searchParams]);
+
+  const todayDateStr = useMemo(() => {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }, []);
+
+  const displayedListAppointments = useMemo(() => {
+    if (!todayOnly) return appointments;
+    return appointments.filter((a) => a.appointment_date === todayDateStr);
+  }, [appointments, todayOnly, todayDateStr]);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -201,6 +228,18 @@ const AdminAppointmentsPage = () => {
                   <span className="font-medium text-slate-600">
                     appointments today
                   </span>
+                  {todayOnly && (
+                    <button
+                      onClick={() => {
+                        setTodayOnly(false);
+                        setSearchParams({ view: viewMode }, { replace: true });
+                      }}
+                      className="ml-2 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sky-50 border border-sky-200 text-[#0EA5C9] text-[11px] font-bold hover:bg-sky-100 transition-colors"
+                      title="Clear today filter"
+                    >
+                      Today only &times;
+                    </button>
+                  )}
                 </>
               )}
             </div>
@@ -410,7 +449,7 @@ const AdminAppointmentsPage = () => {
                         </td>
                       </tr>
                     ))
-                  ) : appointments.length === 0 ? (
+                  ) : displayedListAppointments.length === 0 ? (
                     <tr>
                       <td colSpan={7} className="px-5 py-16 text-center">
                         <div className="flex flex-col items-center gap-3">
@@ -419,22 +458,35 @@ const AdminAppointmentsPage = () => {
                           </div>
                           <div>
                             <p className="text-sm font-bold text-slate-700 mb-0.5">
-                              No appointments scheduled yet
+                              {todayOnly ? 'No appointments scheduled for today' : 'No appointments scheduled yet'}
                             </p>
                             <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                              Appointment consultations will automatically populate
-                              here once booked through MediFlow.
+                              {todayOnly
+                                ? 'Switch to Show All Appointments to inspect bookings on other dates.'
+                                : 'Appointment consultations will automatically populate here once booked through MediFlow.'}
                             </p>
                           </div>
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-bold uppercase tracking-wide mt-1">
-                            <Clock className="w-3 h-3" />
-                            List View Synchronized
-                          </span>
+                          {todayOnly ? (
+                            <button
+                              onClick={() => {
+                                setTodayOnly(false);
+                                setSearchParams({ view: 'list' }, { replace: true });
+                              }}
+                              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0EA5C9] hover:bg-[#0B8BAA] text-white text-xs font-bold transition-all mt-1"
+                            >
+                              Show All Appointments
+                            </button>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-500 text-[10px] font-bold uppercase tracking-wide mt-1">
+                              <Clock className="w-3 h-3" />
+                              List View Synchronized
+                            </span>
+                          )}
                         </div>
                       </td>
                     </tr>
                   ) : (
-                    appointments.map((a) => (
+                    displayedListAppointments.map((a) => (
                       <tr key={a.id} className="border-b border-slate-100 hover:bg-slate-50/60 transition-colors">
                         <td className="px-5 py-3.5 font-bold text-slate-900 whitespace-nowrap">
                           {a.appointment_date} • {format12Hour(a.appointment_time)}

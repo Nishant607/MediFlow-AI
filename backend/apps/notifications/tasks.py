@@ -533,3 +533,129 @@ MediFlow AI Clinical Suite
         reminders_sent += 1
 
     return reminders_sent
+
+
+@shared_task
+def send_doctor_registration_pending_notification(doctor_profile_id):
+    """
+    Notifies all active Admin users (in-app + email via Brevo) and creates a
+    pending confirmation notification for the registering doctor.
+    """
+    from apps.doctors.models import DoctorProfile
+    from apps.users.models import User
+
+    try:
+        doctor_profile = DoctorProfile.objects.select_related('user', 'department').get(pk=doctor_profile_id)
+    except DoctorProfile.DoesNotExist:
+        return
+
+    doctor_user = doctor_profile.user
+    doctor_name = doctor_user.full_name or doctor_user.email
+    specialization = doctor_profile.specialization or 'Specialist'
+    department_name = doctor_profile.department.name if doctor_profile.department else 'General'
+    qualification = doctor_profile.qualification or 'Not specified'
+    exp_years = doctor_profile.experience_years or 0
+
+    # 1. In-app pending notification for the registering doctor
+    Notification.objects.create(
+        user=doctor_user,
+        notification_type='DOCTOR_PENDING_APPROVAL',
+        message=f"Your registration as Dr. {doctor_name} ({specialization}) is pending admin approval."
+    )
+
+    # 2. In-app + email alerts to all active Admins
+    admins = User.objects.filter(role='admin', is_active=True)
+    admin_msg = (
+        f"New doctor registration pending approval: Dr. {doctor_name} "
+        f"({specialization}, {department_name})."
+    )
+    email_subject = f"Action Required: Pending Doctor Approval — Dr. {doctor_name}"
+    plain_body = (
+        f"Hello Admin,\n\n"
+        f"A new doctor has registered on MediFlow AI and requires your verification:\n\n"
+        f"• Name:           Dr. {doctor_name}\n"
+        f"• Email:          {doctor_user.email}\n"
+        f"• Specialization: {specialization}\n"
+        f"• Department:     {department_name}\n"
+        f"• Qualification:  {qualification}\n"
+        f"• Experience:     {exp_years} year(s)\n\n"
+        f"Review and approve here:\n{PORTAL_URL}/admin/staff?tab=PENDING\n\n"
+        f"MediFlow AI Clinical Administration"
+    )
+    html_body = _render_email_html(
+        title="New Doctor Approval Required",
+        subtitle=f"A new practitioner <strong>Dr. {doctor_name}</strong> has registered and is awaiting verification.",
+        badge_text="PENDING APPROVAL",
+        badge_color="#f59e0b",
+        rows=[
+            ("Doctor Name", f"Dr. {doctor_name}"),
+            ("Email", doctor_user.email),
+            ("Specialization", specialization),
+            ("Department", department_name),
+            ("Qualification", qualification),
+            ("Experience", f"{exp_years} year(s)"),
+            ("Status", "<span style='color: #d97706; font-weight: 700;'>Pending Approval</span>"),
+        ],
+        footer_note="Please verify the practitioner's credentials in the Staff Directory before granting clinical portal access.",
+        action_url=f"{PORTAL_URL}/admin/staff?tab=PENDING",
+        action_text="Review & Approve Doctor"
+    )
+
+    for admin_user in admins:
+        Notification.objects.create(
+            user=admin_user,
+            notification_type='DOCTOR_PENDING_APPROVAL',
+            message=admin_msg
+        )
+        if admin_user.email:
+            dispatch_email(
+                recipient_email=admin_user.email,
+                subject=email_subject,
+                plain_text=plain_body,
+                html_content=html_body
+            )
+
+
+@shared_task
+def send_doctor_approved_notification(doctor_profile_id):
+    """Notifies the doctor (in-app + email) once an Admin approves their profile."""
+    from apps.doctors.models import DoctorProfile
+
+    try:
+        doctor_profile = DoctorProfile.objects.select_related('user', 'department').get(pk=doctor_profile_id)
+    except DoctorProfile.DoesNotExist:
+        return
+
+    doctor_user = doctor_profile.user
+    doctor_name = doctor_user.full_name or doctor_user.email
+    department_name = doctor_profile.department.name if doctor_profile.department else 'General'
+
+    msg = f"Congratulations Dr. {doctor_name}! Your account has been approved by Admin."
+    Notification.objects.create(
+        user=doctor_user,
+        notification_type='DOCTOR_APPROVED',
+        message=msg
+    )
+
+    if doctor_user.email:
+        html_body = _render_email_html(
+            title="Doctor Profile Approved",
+            subtitle=f"Welcome aboard, <strong>Dr. {doctor_name}</strong>! Your MediFlow AI account is now active.",
+            badge_text="APPROVED",
+            badge_color="#10b981",
+            rows=[
+                ("Doctor Name", f"Dr. {doctor_name}"),
+                ("Department", department_name),
+                ("Specialization", doctor_profile.specialization or "Specialist"),
+                ("Status", "<span style='color: #059669; font-weight: 700;'>Approved & Active</span>"),
+            ],
+            footer_note="You can now sign in to view your schedule, start consultations, and manage patients.",
+            action_url=f"{PORTAL_URL}/doctor/dashboard",
+            action_text="Open Doctor Dashboard"
+        )
+        dispatch_email(
+            recipient_email=doctor_user.email,
+            subject="Your MediFlow AI Doctor Account Has Been Approved",
+            plain_text=f"{msg}\n\nAccess your Doctor Dashboard: {PORTAL_URL}/doctor/dashboard",
+            html_content=html_body
+        )

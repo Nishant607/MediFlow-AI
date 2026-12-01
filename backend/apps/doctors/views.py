@@ -64,6 +64,16 @@ class ApproveDoctorView(views.APIView):
             ip_address=ip
         )
 
+        # Notify approved doctor (in-app + email)
+        try:
+            from apps.notifications.tasks import send_doctor_approved_notification
+            try:
+                send_doctor_approved_notification.delay(doctor.id)
+            except Exception:
+                send_doctor_approved_notification(doctor.id)
+        except Exception:
+            pass
+
         return Response(
             {
                 "message": f"Dr. {doctor.user.full_name} has been approved.",

@@ -8,6 +8,8 @@ class Notification(models.Model):
         ('APPOINTMENT_CANCELLED', 'Appointment Cancelled'),
         ('INVOICE_GENERATED', 'Invoice Generated'),
         ('APPOINTMENT_REMINDER', 'Appointment Reminder'),
+        ('DOCTOR_PENDING_APPROVAL', 'Doctor Pending Approval'),
+        ('DOCTOR_APPROVED', 'Doctor Approved'),
     )
 
     user = models.ForeignKey(

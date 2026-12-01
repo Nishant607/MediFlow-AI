@@ -54,6 +54,15 @@ class DoctorRegisterView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
+        if hasattr(user, 'doctor_profile') and user.doctor_profile:
+            try:
+                from apps.notifications.tasks import send_doctor_registration_pending_notification
+                try:
+                    send_doctor_registration_pending_notification.delay(user.doctor_profile.id)
+                except Exception:
+                    send_doctor_registration_pending_notification(user.doctor_profile.id)
+            except Exception as notify_err:
+                logging.getLogger(__name__).warning("Doctor pending notification failed: %s", notify_err)
         headers = self.get_success_headers(serializer.data)
         return Response(
             {

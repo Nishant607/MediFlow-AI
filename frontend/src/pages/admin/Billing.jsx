@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Receipt,
@@ -53,6 +53,10 @@ const formatShortINR = (num) => {
 
 const AdminBilling = () => {
   const { logout } = useAuth();
+  const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const initialStatus = (searchParams.get('status') || '').toUpperCase();
+
   const [invoices, setInvoices] = useState([]);
   const [adminStats, setAdminStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -65,8 +69,22 @@ const AdminBilling = () => {
 
   // Table controls
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL'); // 'ALL' | 'PAID' | 'PENDING'
+  const [statusFilter, setStatusFilter] = useState(
+    ['ALL', 'PAID', 'PENDING'].includes(initialStatus) ? initialStatus : 'ALL'
+  ); // 'ALL' | 'PAID' | 'PENDING'
   const [sortBy, setSortBy] = useState('date-desc'); // 'date-desc' | 'date-asc' | 'amt-desc' | 'amt-asc'
+
+  useEffect(() => {
+    const nextStatus = (searchParams.get('status') || '').toUpperCase();
+    if (['ALL', 'PAID', 'PENDING'].includes(nextStatus)) {
+      setStatusFilter(nextStatus);
+    }
+    if (location.hash === '#invoices-section' || nextStatus) {
+      setTimeout(() => {
+        document.getElementById('invoices-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 250);
+    }
+  }, [searchParams, location.hash]);
 
   const fetchData = async (isRefresh = false) => {
     try {
@@ -969,7 +987,7 @@ const AdminBilling = () => {
         {/* ────────────────────────────────────────────────────────── */}
         {/* 4. INVOICES DIRECTORY & AUDIT TABLE (ADJUSTED BELOW)       */}
         {/* ────────────────────────────────────────────────────────── */}
-        <div className="bg-white shadow-clinic rounded-2xl border border-slate-200/90 overflow-hidden">
+        <div id="invoices-section" className="bg-white shadow-clinic rounded-2xl border border-slate-200/90 overflow-hidden">
           {/* Table Header Controls */}
           <div className="p-5 md:p-6 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
             <div>

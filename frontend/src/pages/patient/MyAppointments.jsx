@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calendar, Plus, ChevronRight, LogOut, CheckCircle2, AlertCircle, CalendarX } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
@@ -11,7 +11,16 @@ import EmptyState from '../../components/common/EmptyState';
 
 const MyAppointments = () => {
   const { logout } = useAuth();
-  const [filter, setFilter] = useState('upcoming');
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get('tab') === 'past' ? 'past' : 'upcoming';
+  const [filter, setFilter] = useState(initialTab);
+
+  useEffect(() => {
+    const tabParam = searchParams.get('tab');
+    if (tabParam === 'past' || tabParam === 'upcoming') {
+      setFilter(tabParam);
+    }
+  }, [searchParams]);
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [cancellingId, setCancellingId] = useState(null);

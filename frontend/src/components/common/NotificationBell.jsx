@@ -1,13 +1,75 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, CheckCheck, Inbox } from 'lucide-react';
+import { Bell, CheckCheck, Inbox, ChevronRight } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
 import {
   getMyNotifications,
   markNotificationRead,
   markAllRead,
 } from '../../api/notificationsApi';
 
+const getNotificationTarget = (notif, role) => {
+  const type = (notif?.notification_type || '').toUpperCase();
+  const msg = (notif?.message || '').toLowerCase();
+
+  if (role === 'admin') {
+    if (
+      type === 'DOCTOR_PENDING_APPROVAL' ||
+      msg.includes('pending approval') ||
+      msg.includes('doctor registration')
+    ) {
+      return '/admin/staff?tab=PENDING';
+    }
+    if (
+      type === 'APPOINTMENT_BOOKED' ||
+      type === 'APPOINTMENT_CANCELLED' ||
+      type === 'APPOINTMENT_REMINDER' ||
+      msg.includes('appointment')
+    ) {
+      return '/admin/appointments?view=list';
+    }
+    if (type === 'INVOICE_GENERATED' || msg.includes('invoice')) {
+      return '/admin/billing?status=ALL#invoices-section';
+    }
+    return '/admin/dashboard';
+  }
+
+  if (role === 'doctor') {
+    if (type === 'DOCTOR_APPROVED' || type === 'DOCTOR_PENDING_APPROVAL') {
+      return '/doctor/dashboard';
+    }
+    if (
+      type === 'APPOINTMENT_BOOKED' ||
+      type === 'APPOINTMENT_CANCELLED' ||
+      type === 'APPOINTMENT_REMINDER' ||
+      msg.includes('appointment')
+    ) {
+      return '/doctor/schedule';
+    }
+    return '/doctor/dashboard';
+  }
+
+  // Patient default routes
+  if (type === 'APPOINTMENT_CANCELLED' || msg.includes('cancelled')) {
+    return '/patient/appointments?tab=past';
+  }
+  if (
+    type === 'APPOINTMENT_BOOKED' ||
+    type === 'APPOINTMENT_REMINDER' ||
+    msg.includes('appointment')
+  ) {
+    return '/patient/appointments?tab=upcoming';
+  }
+  if (type === 'INVOICE_GENERATED' || msg.includes('invoice')) {
+    return '/patient/billing';
+  }
+  return '/patient/dashboard';
+};
+
 const NotificationBell = () => {
+  const navigate = useNavigate();
+  const { currentUser } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -58,14 +120,21 @@ const NotificationBell = () => {
 
   const handleMarkSingleRead = async (id, isRead) => {
     if (isRead) return;
+    setNotifications((prev) =>
+      prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
+    );
     try {
       await markNotificationRead(id);
-      setNotifications((prev) =>
-        prev.map((n) => (n.id === id ? { ...n, is_read: true } : n))
-      );
     } catch (err) {
       console.error('Failed to mark notification read', err);
     }
+  };
+
+  const handleNotificationClick = (notif) => {
+    handleMarkSingleRead(notif.id, notif.is_read);
+    setIsOpen(false);
+    const targetRoute = getNotificationTarget(notif, currentUser?.role);
+    navigate(targetRoute);
   };
 
   const handleMarkAllRead = async () => {
@@ -159,10 +228,18 @@ const NotificationBell = () => {
                 notifications.map((notif) => (
                   <div
                     key={notif.id}
-                    onClick={() => handleMarkSingleRead(notif.id, notif.is_read)}
-                    className={`p-3.5 transition-all cursor-pointer text-xs space-y-1 ${
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => handleNotificationClick(notif)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleNotificationClick(notif);
+                      }
+                    }}
+                    className={`p-3.5 transition-all cursor-pointer text-xs space-y-1 group ${
                       !notif.is_read
-                        ? 'bg-blue-50/60 hover:bg-blue-50/90'
+                        ? 'bg-blue-50/60 hover:bg-blue-100/70'
                         : 'hover:bg-slate-50'
                     }`}
                   >
@@ -180,8 +257,11 @@ const NotificationBell = () => {
                         <span className="w-2 h-2 rounded-full bg-[#005A9C] shrink-0 mt-1" />
                       )}
                     </div>
-                    <div className="text-[10px] text-slate-400 font-mono">
-                      {formatDate(notif.created_at)}
+                    <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                      <span>{formatDate(notif.created_at)}</span>
+                      <span className="inline-flex items-center gap-0.5 font-sans font-semibold text-[#005A9C] opacity-0 group-hover:opacity-100 transition-opacity">
+                        View <ChevronRight className="w-3 h-3" />
+                      </span>
                     </div>
                   </div>
                 ))

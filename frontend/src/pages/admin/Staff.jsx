@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Stethoscope,
@@ -50,15 +51,26 @@ const getInitials = (name = '') => {
 };
 
 const AdminStaffPage = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tabParam = (searchParams.get('tab') || '').toUpperCase();
+  const initialTab = ['ALL', 'APPROVED', 'PENDING'].includes(tabParam) ? tabParam : 'ALL';
+
   const [approvedDoctors, setApprovedDoctors] = useState([]);
   const [pendingDoctors, setPendingDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterTab, setFilterTab] = useState('ALL'); // 'ALL' | 'APPROVED' | 'PENDING'
+  const [filterTab, setFilterTab] = useState(initialTab); // 'ALL' | 'APPROVED' | 'PENDING'
   const [approvingIds, setApprovingIds] = useState([]);
   const [cardErrors, setCardErrors] = useState({}); // { [doctorId]: errorMessage }
   const [actionSuccessMessage, setActionSuccessMessage] = useState('');
+
+  useEffect(() => {
+    const nextTab = (searchParams.get('tab') || '').toUpperCase();
+    if (['ALL', 'APPROVED', 'PENDING'].includes(nextTab)) {
+      setFilterTab(nextTab);
+    }
+  }, [searchParams]);
 
   /* ── Simultaneous Data Fetching (Promise.all) ────────────── */
   const fetchStaffData = async () => {
@@ -306,7 +318,10 @@ const AdminStaffPage = () => {
           {/* 3 Filter Tabs */}
           <div className="flex flex-wrap items-center gap-1.5 bg-slate-100/80 p-1 rounded-xl">
             <button
-              onClick={() => setFilterTab('ALL')}
+              onClick={() => {
+                setFilterTab('ALL');
+                setSearchParams({ tab: 'ALL' }, { replace: true });
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 filterTab === 'ALL'
                   ? 'bg-white text-slate-900 shadow-2xs'
@@ -316,7 +331,10 @@ const AdminStaffPage = () => {
               All Staff ({loading ? '...' : allStaffCombined.length})
             </button>
             <button
-              onClick={() => setFilterTab('APPROVED')}
+              onClick={() => {
+                setFilterTab('APPROVED');
+                setSearchParams({ tab: 'APPROVED' }, { replace: true });
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 filterTab === 'APPROVED'
                   ? 'bg-white text-emerald-700 shadow-2xs'
@@ -326,7 +344,10 @@ const AdminStaffPage = () => {
               Approved ({loading ? '...' : approvedDoctors.length})
             </button>
             <button
-              onClick={() => setFilterTab('PENDING')}
+              onClick={() => {
+                setFilterTab('PENDING');
+                setSearchParams({ tab: 'PENDING' }, { replace: true });
+              }}
               className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
                 filterTab === 'PENDING'
                   ? 'bg-white text-amber-700 shadow-2xs'

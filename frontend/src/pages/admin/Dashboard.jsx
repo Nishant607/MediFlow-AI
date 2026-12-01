@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
   Users,
@@ -34,7 +34,7 @@ import EmptyState from '../../components/common/EmptyState';
 import Badge from '../../components/common/Badge';
 
 /* ── Stat card ─────────────────────────────────────────────── */
-const StatCard = ({ title, value, icon: Icon, iconBg, iconColor, subtitle, comingSoon = false }) => {
+const StatCard = ({ title, value, icon: Icon, iconBg, iconColor, subtitle, comingSoon = false, onClick }) => {
   if (comingSoon) {
     return (
       <AdminComingSoon type="card" className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-5 h-32 flex flex-col justify-between">
@@ -51,8 +51,24 @@ const StatCard = ({ title, value, icon: Icon, iconBg, iconColor, subtitle, comin
   return (
     <motion.div
       whileHover={{ y: -3 }}
+      whileTap={onClick ? { scale: 0.99 } : undefined}
       transition={{ duration: 0.2 }}
-      className="bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md p-5 flex flex-col justify-between transition-all h-32"
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onClick={onClick}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick();
+              }
+            }
+          : undefined
+      }
+      className={`bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md p-5 flex flex-col justify-between transition-all h-32 group ${
+        onClick ? 'cursor-pointer hover:border-[#0EA5C9]/40 focus:outline-none focus:ring-2 focus:ring-[#0EA5C9]/30' : ''
+      }`}
     >
       <div className="flex items-start justify-between">
         <div>
@@ -69,7 +85,14 @@ const StatCard = ({ title, value, icon: Icon, iconBg, iconColor, subtitle, comin
           <Icon className={`w-4.5 h-4.5 ${iconColor}`} style={{ width: 18, height: 18 }} />
         </div>
       </div>
-      {subtitle && <p className="text-[11px] text-slate-400 mt-auto pt-2 border-t border-slate-100">{subtitle}</p>}
+      {subtitle && (
+        <div className="flex items-center justify-between text-[11px] text-slate-400 mt-auto pt-2 border-t border-slate-100">
+          <span>{subtitle}</span>
+          {onClick && (
+            <ChevronRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#0EA5C9] group-hover:translate-x-0.5 transition-all" />
+          )}
+        </div>
+      )}
     </motion.div>
   );
 };
@@ -107,6 +130,7 @@ const PendingRow = ({ doctor, onApprove, isApproving }) => {
 /* ── Main Dashboard ─────────────────────────────────────────── */
 const AdminDashboard = () => {
   const { currentUser } = useAuth();
+  const navigate = useNavigate();
 
   const [stats, setStats] = useState(null);
   const [pendingDoctors, setPendingDoctors] = useState([]);
@@ -250,6 +274,7 @@ const AdminDashboard = () => {
       iconBg: 'bg-blue-50',
       iconColor: 'text-blue-600',
       subtitle: 'Registered profiles',
+      to: '/admin/patients',
     },
     {
       title: 'Approved Doctors',
@@ -258,6 +283,7 @@ const AdminDashboard = () => {
       iconBg: 'bg-teal-50',
       iconColor: 'text-teal-600',
       subtitle: 'Active specialists',
+      to: '/admin/staff?tab=APPROVED',
     },
     {
       title: 'Pending Approvals',
@@ -266,6 +292,7 @@ const AdminDashboard = () => {
       iconBg: 'bg-amber-50',
       iconColor: 'text-amber-600',
       subtitle: 'Requires review',
+      to: '/admin/staff?tab=PENDING',
     },
     {
       title: 'Total Appointments',
@@ -274,6 +301,7 @@ const AdminDashboard = () => {
       iconBg: 'bg-purple-50',
       iconColor: 'text-purple-600',
       subtitle: 'All-time bookings',
+      to: '/admin/appointments?view=list',
     },
     {
       title: "Today's Appointments",
@@ -282,6 +310,7 @@ const AdminDashboard = () => {
       iconBg: 'bg-sky-50',
       iconColor: 'text-sky-600',
       subtitle: 'Scheduled today',
+      to: '/admin/appointments?view=list&filter=today',
     },
     {
       title: 'Total Revenue',
@@ -290,6 +319,7 @@ const AdminDashboard = () => {
       iconBg: 'bg-emerald-50',
       iconColor: 'text-emerald-600',
       subtitle: 'Paid invoices',
+      to: '/admin/billing?status=PAID#invoices-section',
     },
     {
       title: 'Pending Invoices',
@@ -298,6 +328,7 @@ const AdminDashboard = () => {
       iconBg: 'bg-rose-50',
       iconColor: 'text-rose-600',
       subtitle: 'Awaiting payment',
+      to: '/admin/billing?status=PENDING#invoices-section',
     },
     { title: 'Surgeries', comingSoon: true, icon: Scissors },
     { title: 'Bed Occupancy', comingSoon: true, icon: BedDouble },
@@ -365,7 +396,11 @@ const AdminDashboard = () => {
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
             {statCards.map((card) => (
-              <StatCard key={card.title} {...card} />
+              <StatCard
+                key={card.title}
+                {...card}
+                onClick={card.to ? () => navigate(card.to) : undefined}
+              />
             ))}
           </div>
         )}
