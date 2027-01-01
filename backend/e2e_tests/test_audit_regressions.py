@@ -342,3 +342,22 @@ def test_profile_update_saves_valid_values(patient, patient_client):
     patient.refresh_from_db()
     assert (patient.gender, patient.emergency_contact_name) == ('Prefer not to say', 'Mum')
     assert response.data['full_name'] == 'New Name'
+
+
+def test_server_start_creates_the_configured_admin(tmp_path):
+    """Hosts that skip build.sh must still get the admin account."""
+    env = {
+        **os.environ, 'DJANGO_SETTINGS_MODULE': 'config.settings.prod', 'SECRET_KEY': 'k7' * 30,
+        'DEBUG': 'False', 'DATABASE_URL': f'sqlite:///{(tmp_path / "start.sqlite3").as_posix()}',
+        'DEMO_ADMIN_PASSWORD': 'Private#7731', 'PYTHONIOENCODING': 'utf-8',
+    }
+    code = (
+        'import config.wsgi\n'
+        'from django.contrib.auth import authenticate\n'
+        'assert authenticate(username="admin@mediflow.ai", password="Private#7731").is_superuser\n'
+    )
+    for _ in range(2):  # A restart must work too.
+        result = subprocess.run(
+            [sys.executable, '-c', code], cwd=django_settings.BASE_DIR, env=env, capture_output=True, text=True,
+        )
+        assert result.returncode == 0, result.stderr

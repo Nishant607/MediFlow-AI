@@ -16,3 +16,10 @@ try:
 except Exception as e:
     logger.warning("Startup database migration check warning: %s", e)
 
+
+# Create the demo accounts configured through DEMO_*_PASSWORD, even when the host does not
+# run build.sh. Existing accounts and changed passwords are left alone.
+try:
+    call_command('seed_demo_data')
+except Exception as e:
+    logger.warning("Startup demo data check warning: %s", e)
