@@ -9,6 +9,7 @@ class AuditLog(models.Model):
         ('APPOINTMENT_BOOKED', 'Appointment Booked'),
         ('APPOINTMENT_CANCELLED', 'Appointment Cancelled'),
         ('DOCTOR_APPROVED', 'Doctor Approved'),
+        ('DOCTOR_REJECTED', 'Doctor Rejected'),
         ('REPORT_UPLOADED', 'Report Uploaded'),
         ('CONSULTATION_COMPLETED', 'Consultation Completed'),
         ('INVOICE_PAID', 'Invoice Paid'),

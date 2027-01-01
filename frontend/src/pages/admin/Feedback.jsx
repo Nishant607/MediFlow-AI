@@ -22,6 +22,7 @@ import EmptyState from '../../components/common/EmptyState';
 import { getFeedbackList, respondToFeedback } from '../../api/appointmentsApi';
 import { exportToCSV, printMedicalReport } from '../../utils/reportGenerator';
 import { formatDoctorName } from '../../utils/nameHelper';
+import { toLocalDateString } from '../../utils/date';
 
 // Stat card with left accent border
 const StatCard = ({ label, value, icon: Icon, borderColor, iconBg, iconColor, subtext }) => (
@@ -170,7 +171,7 @@ const AdminFeedbackPage = () => {
     if (!reviews.length) return;
     const toExport = filteredReviews.length ? filteredReviews : reviews;
     exportToCSV(
-      `feedback_report_${new Date().toISOString().slice(0, 10)}`,
+      `feedback_report_${toLocalDateString(new Date())}`,
       ['Patient Name', 'Doctor', 'Department', 'Rating (out of 5)', 'Status', 'Date', 'Comment', 'Admin Note'],
       toExport.map((r) => [
         r.patient_name || 'Patient',

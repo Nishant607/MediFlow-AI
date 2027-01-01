@@ -22,6 +22,7 @@ import SlotPicker from '../../components/patient/SlotPicker';
 import PageWrapper from '../../components/common/PageWrapper';
 import { formatDoctorName } from '../../utils/nameHelper';
 import { format12Hour } from '../../utils/timeHelper';
+import { getTodayString } from '../../utils/date';
 
 const BookAppointment = () => {
   const { currentUser, logout } = useAuth();
@@ -33,7 +34,6 @@ const BookAppointment = () => {
   const [doctors, setDoctors] = useState([]);
   const [selectedDoctor, setSelectedDoctor] = useState(null);
 
-  const getTodayString = () => new Date().toISOString().split('T')[0];
   const [selectedDate, setSelectedDate] = useState(getTodayString());
 
   const [slotsData, setSlotsData] = useState({ is_closed: false, message: '', available_slots: [] });

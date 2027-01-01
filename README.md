@@ -12,7 +12,7 @@ A full-stack, AI-powered hospital management platform built as a portfolio proje
 | **Database** | PostgreSQL (SQLite for local dev) |
 | **Async / Scheduling** | Celery, Redis, Celery Beat |
 | **Frontend** | React 18, Vite, Tailwind CSS, Axios, React Router |
-| **AI — LLM** | Groq API (llama-3 family) |
+| **AI — LLM** | Groq API (model set by `GROQ_MODEL`) |
 | **AI — Retrieval** | scikit-learn TF-IDF (keyword-based, no vector DB) |
 | **AI — PDF parsing** | pypdf |
 | **API Docs** | drf-spectacular (OpenAPI 3 / Swagger UI) |
@@ -93,7 +93,7 @@ cp backend/.env.example backend/.env
 docker compose up --build
 
 # 4. In a separate terminal, seed initial data (optional)
-docker compose exec backend python manage.py migrate
+docker compose exec backend python manage.py seed_demo_data
 ```
 
 - **Backend API:** http://localhost:8000/api/

@@ -9,7 +9,7 @@ class PatientProfile(models.Model):
         related_name='patient_profile'
     )
     date_of_birth = models.DateField(null=True, blank=True)
-    gender = models.CharField(max_length=10, blank=True)
+    gender = models.CharField(max_length=20, blank=True)
     phone = models.CharField(max_length=20, blank=True)
     blood_group = models.CharField(max_length=10, blank=True, default='')
     emergency_contact_name = models.CharField(max_length=100, blank=True, default='')

@@ -5,11 +5,13 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.doctors.models import DoctorProfile
+from apps.doctors.names import bare_doctor_name
 from apps.users.serializers import DoctorProfileSerializer
 from apps.users.permissions import IsAdmin
 from apps.appointments.services import get_available_slots
 from apps.audit.models import AuditLog
 from apps.audit.signals import get_client_ip
+from apps.notifications.dispatch import notify_after_commit
 
 
 class DoctorListView(generics.ListAPIView):
@@ -65,18 +67,12 @@ class ApproveDoctorView(views.APIView):
         )
 
         # Notify approved doctor (in-app + email)
-        try:
-            from apps.notifications.tasks import send_doctor_approved_notification
-            try:
-                send_doctor_approved_notification.delay(doctor.id)
-            except Exception:
-                send_doctor_approved_notification(doctor.id)
-        except Exception:
-            pass
+        from apps.notifications.tasks import send_doctor_approved_notification
+        notify_after_commit(send_doctor_approved_notification, doctor.id)
 
         return Response(
             {
-                "message": f"Dr. {doctor.user.full_name} has been approved.",
+                "message": f"Dr. {bare_doctor_name(doctor.user.full_name)} has been approved.",
                 "doctor": DoctorProfileSerializer(doctor).data
             },
             status=status.HTTP_200_OK
@@ -88,13 +84,20 @@ class RejectDoctorView(views.APIView):
 
     def delete(self, request, pk):
         doctor = get_object_or_404(DoctorProfile, pk=pk)
+        if doctor.is_approved:
+            # Deleting an approved doctor would also delete their patients' appointments and prescriptions.
+            return Response(
+                {"detail": "Only pending registrations can be rejected. This doctor is already approved."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
         user = doctor.user
-        doc_name = user.full_name
+        doc_name = bare_doctor_name(user.full_name)
 
         ip = get_client_ip(request)
         AuditLog.objects.create(
             user=request.user,
-            action='DOCTOR_APPROVED',
+            action='DOCTOR_REJECTED',
             ip_address=ip
         )
 

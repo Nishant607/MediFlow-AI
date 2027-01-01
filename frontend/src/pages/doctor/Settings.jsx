@@ -30,6 +30,7 @@ import { updateCurrentUser, forgotPassword } from '../../api/authApi';
 import DoctorLayout from '../../components/doctor/DoctorLayout';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
 import { formatDoctorName } from '../../utils/nameHelper';
+import { getApiError } from '../../utils/apiError';
 
 /* ── Toggle Switch Component ──────────────────────────────── */
 const ToggleSwitch = ({ checked, onChange, disabled = false }) => (
@@ -176,7 +177,6 @@ const DoctorSettingsPage = () => {
     };
 
     try {
-      localStorage.setItem(storageKey, JSON.stringify(payload));
       await updateCurrentUser({
         full_name: updatedFullName,
         phone,
@@ -185,6 +185,7 @@ const DoctorSettingsPage = () => {
         experience_years: parseInt(experience, 10) || 0,
         available_time: availableTime,
       });
+      localStorage.setItem(storageKey, JSON.stringify(payload));
 
       if (currentUser && setCurrentUser) {
         setCurrentUser({
@@ -202,7 +203,7 @@ const DoctorSettingsPage = () => {
       triggerToast('Practitioner credentials & clinical preferences saved successfully!');
     } catch (err) {
       console.error(err);
-      triggerToast('Could not save doctor profile.');
+      triggerToast(getApiError(err, 'Could not save doctor profile.'));
     }
   };
 
@@ -260,8 +261,8 @@ const DoctorSettingsPage = () => {
       setPasswordMsg({ type: 'error', text: 'Please enter the 6-digit OTP code, new password, and confirmation.' });
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+    if (newPassword.length < 8) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 8 characters long.' });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -294,8 +295,8 @@ const DoctorSettingsPage = () => {
       setPasswordMsg({ type: 'error', text: 'Please fill out all password fields.' });
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+    if (newPassword.length < 8) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 8 characters long.' });
       return;
     }
     if (newPassword !== confirmPassword) {

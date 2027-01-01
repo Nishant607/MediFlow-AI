@@ -1,7 +1,7 @@
 ﻿import logging
 from apps.ai_assistant.models import ReportSummary
 from apps.ai_assistant.services.text_extraction import extract_text
-from apps.ai_assistant.services.llm_client import get_llm_response
+from apps.ai_assistant.services.llm_client import get_llm_response, is_failure_message
 
 logger = logging.getLogger(__name__)
 
@@ -29,14 +29,8 @@ def summarize_report(report) -> str:
     4. Caches and returns summary.
     """
     # 1. Return cached summary if already exists
-    try:
-        if hasattr(report, 'ai_summary') and report.ai_summary:
-            return report.ai_summary.summary_text
-    except Exception:
-        pass
-
     existing_summary = ReportSummary.objects.filter(report=report).first()
-    if existing_summary:
+    if existing_summary and not is_failure_message(existing_summary.summary_text):
         return existing_summary.summary_text
 
     # 2. Extract text from report file
@@ -54,10 +48,11 @@ def summarize_report(report) -> str:
         system_prompt=SUMMARY_SYSTEM_PROMPT
     )
 
-    # 5. Save summary and return
-    ReportSummary.objects.create(
-        report=report,
-        summary_text=reply
-    )
+    # 5. Save a real summary. An error message must not be shown again after the AI recovers.
+    if not is_failure_message(reply):
+        ReportSummary.objects.update_or_create(
+            report=report,
+            defaults={'summary_text': reply}
+        )
 
     return reply

@@ -23,6 +23,7 @@ import AdminLayout from '../../components/admin/AdminLayout';
 import AdminComingSoon from '../../components/admin/AdminComingSoon';
 import Skeleton from '../../components/common/Skeleton';
 import { format12Hour } from '../../utils/timeHelper';
+import { toLocalDateString } from '../../utils/date';
 
 const statusBadge = (status) => {
   switch ((status || '').toUpperCase()) {
@@ -106,7 +107,7 @@ const AdminAppointmentsPage = () => {
       days.push({
         label: dayNames[i],
         dayNumber: d.getDate(),
-        dateStr: d.toISOString().split('T')[0],
+        dateStr: toLocalDateString(d),
         isToday:
           d.toDateString() === new Date().toDateString() && offset === 0,
         fullDate: d,

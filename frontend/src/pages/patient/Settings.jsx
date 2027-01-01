@@ -30,6 +30,10 @@ import { useAuth } from '../../context/AuthContext';
 import { updateCurrentUser, forgotPassword } from '../../api/authApi';
 import PageWrapper from '../../components/common/PageWrapper';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
+import { getApiError } from '../../utils/apiError';
+
+// Older registrations stored "male"; the options below use "Male".
+const formatGender = (value) => (value ? value.charAt(0).toUpperCase() + value.slice(1) : '');
 
 /* ── Toggle Switch Component ──────────────────────────────── */
 const ToggleSwitch = ({ checked, onChange, disabled = false }) => (
@@ -75,7 +79,7 @@ const PatientSettingsPage = () => {
   const [lastName, setLastName] = useState(defaultLastName);
   const [phone, setPhone] = useState(patientProfile.phone || '');
   const [dob, setDob] = useState(patientProfile.date_of_birth || '');
-  const [gender, setGender] = useState(patientProfile.gender || '');
+  const [gender, setGender] = useState(formatGender(patientProfile.gender));
   const [bloodGroup, setBloodGroup] = useState(patientProfile.blood_group || '');
 
   // 2. Emergency Contact State
@@ -122,7 +126,7 @@ const PatientSettingsPage = () => {
         if (parsed.lastName !== undefined) setLastName(parsed.lastName);
         if (parsed.phone) setPhone(parsed.phone);
         if (parsed.dob) setDob(parsed.dob);
-        if (parsed.gender) setGender(parsed.gender);
+        if (parsed.gender) setGender(formatGender(parsed.gender));
         if (parsed.bloodGroup) setBloodGroup(parsed.bloodGroup);
         if (parsed.emergencyName) setEmergencyName(parsed.emergencyName);
         if (parsed.emergencyRelation) setEmergencyRelation(parsed.emergencyRelation);
@@ -145,7 +149,7 @@ const PatientSettingsPage = () => {
   };
 
   // Save Settings
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const updatedFullName = `${firstName} ${lastName}`.trim() || 'Patient';
 
@@ -170,8 +174,7 @@ const PatientSettingsPage = () => {
     };
 
     try {
-      localStorage.setItem(storageKey, JSON.stringify(payload));
-      updateCurrentUser({
+      await updateCurrentUser({
         full_name: updatedFullName,
         phone,
         date_of_birth: dob,
@@ -182,7 +185,8 @@ const PatientSettingsPage = () => {
         emergency_contact_phone: emergencyPhone,
         allergies,
         chronic_conditions: chronicConditions,
-      }).catch((err) => console.error('Backend profile sync failed', err));
+      });
+      localStorage.setItem(storageKey, JSON.stringify(payload));
 
       if (currentUser && setCurrentUser) {
         setCurrentUser({
@@ -205,7 +209,7 @@ const PatientSettingsPage = () => {
       triggerToast('Patient profile & medical preferences saved successfully!');
     } catch (err) {
       console.error('Error saving settings', err);
-      triggerToast('Could not save settings. Please try again.');
+      triggerToast(getApiError(err, 'Could not save settings. Please try again.'));
     }
   };
 
@@ -215,7 +219,7 @@ const PatientSettingsPage = () => {
     setLastName(defaultLastName);
     setPhone(patientProfile.phone || '');
     setDob(patientProfile.date_of_birth || '');
-    setGender(patientProfile.gender || '');
+    setGender(formatGender(patientProfile.gender));
     setBloodGroup(patientProfile.blood_group || '');
     setEmergencyName(patientProfile.emergency_contact_name || '');
     setEmergencyRelation(patientProfile.emergency_contact_relation || '');
@@ -264,8 +268,8 @@ const PatientSettingsPage = () => {
       setPasswordMsg({ type: 'error', text: 'Please enter the 6-digit OTP code, new password, and confirmation.' });
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+    if (newPassword.length < 8) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 8 characters long.' });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -298,8 +302,8 @@ const PatientSettingsPage = () => {
       setPasswordMsg({ type: 'error', text: 'Please fill out all password fields.' });
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+    if (newPassword.length < 8) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 8 characters long.' });
       return;
     }
     if (newPassword !== confirmPassword) {

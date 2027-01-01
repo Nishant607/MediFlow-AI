@@ -8,7 +8,7 @@ class UserManager(BaseUserManager):
         if not email:
             raise ValueError('Users must have an email address')
         
-        email = self.normalize_email(email)
+        email = self.normalize_email(email).lower()
         user = self.model(
             email=email,
             full_name=full_name,
@@ -70,9 +70,10 @@ class PasswordResetOTP(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     is_used = models.BooleanField(default=False)
+    attempts = models.PositiveSmallIntegerField(default=0)
 
     def is_valid(self):
         return not self.is_used and timezone.now() <= self.expires_at
 
     def __str__(self):
-        return f"OTP for {self.user.email} ({self.otp_code})"
+        return f"OTP for {self.user.email}"

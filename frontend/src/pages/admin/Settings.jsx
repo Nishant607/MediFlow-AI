@@ -33,6 +33,7 @@ import { useAuth } from '../../context/AuthContext';
 import { updateCurrentUser, forgotPassword } from '../../api/authApi';
 import AdminLayout from '../../components/admin/AdminLayout';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
+import { getApiError } from '../../utils/apiError';
 
 /* ── Toggle Switch Component ──────────────────────────────── */
 const ToggleSwitch = ({ checked, onChange, disabled = false }) => (
@@ -148,7 +149,7 @@ const AdminSettingsPage = () => {
   };
 
   // Save Settings Handler
-  const handleSave = (e) => {
+  const handleSave = async (e) => {
     e.preventDefault();
     const updatedFullName = `${firstName} ${lastName}`.trim() || 'Admin User';
 
@@ -174,20 +175,18 @@ const AdminSettingsPage = () => {
     };
 
     try {
+      await updateCurrentUser({ full_name: updatedFullName });
       localStorage.setItem(storageKey, JSON.stringify(payload));
-      updateCurrentUser({ full_name: updatedFullName }).catch((err) =>
-        console.error('Admin name sync failed', err)
-      );
       if (currentUser && setCurrentUser) {
         setCurrentUser({
           ...currentUser,
           full_name: updatedFullName,
         });
       }
-      triggerToast('Hospital facility & administrator settings saved successfully!');
+      triggerToast('Your name is saved to your account. Other preferences are saved in this browser only.');
     } catch (err) {
       console.error(err);
-      triggerToast('Could not save settings.');
+      triggerToast(getApiError(err, 'Could not save settings.'));
     }
   };
 
@@ -246,8 +245,8 @@ const AdminSettingsPage = () => {
       setPasswordMsg({ type: 'error', text: 'Please enter the 6-digit OTP code, new password, and confirmation.' });
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+    if (newPassword.length < 8) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 8 characters long.' });
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -280,8 +279,8 @@ const AdminSettingsPage = () => {
       setPasswordMsg({ type: 'error', text: 'Please fill out all password fields.' });
       return;
     }
-    if (newPassword.length < 6) {
-      setPasswordMsg({ type: 'error', text: 'New password must be at least 6 characters long.' });
+    if (newPassword.length < 8) {
+      setPasswordMsg({ type: 'error', text: 'New password must be at least 8 characters long.' });
       return;
     }
     if (newPassword !== confirmPassword) {

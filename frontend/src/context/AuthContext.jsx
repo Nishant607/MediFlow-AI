@@ -39,7 +39,8 @@ export const AuthProvider = ({ children }) => {
         return user;
       } catch (error) {
         console.error('Session restoration failed:', error);
-        logout();
+        // Only a rejected token ends the session, not a server that is down or slow.
+        if (error.response?.status === 401) logout();
         return null;
       }
     } else {

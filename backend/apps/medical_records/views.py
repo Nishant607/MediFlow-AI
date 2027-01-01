@@ -19,6 +19,7 @@ from apps.medical_records.permissions import user_can_access_patient_records
 from apps.users.permissions import IsPatient, IsApprovedDoctor
 from apps.audit.models import AuditLog
 from apps.audit.signals import get_client_ip
+from apps.notifications.dispatch import notify_after_commit
 
 
 class ReportUploadView(generics.CreateAPIView):
@@ -130,14 +131,8 @@ class ConsultationCreateView(generics.CreateAPIView):
             )
 
         # Trigger post-consultation patient feedback & rating prompt
-        try:
-            from apps.notifications.tasks import send_feedback_request_notification
-            try:
-                send_feedback_request_notification.delay(appointment.id)
-            except Exception:
-                send_feedback_request_notification(appointment.id)
-        except Exception:
-            pass
+        from apps.notifications.tasks import send_feedback_request_notification
+        notify_after_commit(send_feedback_request_notification, appointment.id)
 
         return Response(
             {

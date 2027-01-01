@@ -32,10 +32,12 @@ Set all of the following in your hosting platform's environment variable setting
 
 | Variable | Example / Notes |
 |---|---|
-| `SECRET_KEY` | Generate a new one: `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
+| `SECRET_KEY` | **The backend does not start without it**, or with a value starting `django-insecure-`. Generate a new one: `python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"` |
 | `DATABASE_URL` | Provided automatically by Render/Railway PostgreSQL add-on |
 | `REDIS_URL` | Provided automatically by Render/Railway Redis add-on |
 | `GROQ_API_KEY` | From https://console.groq.com — required for AI features |
+| `DEBUG` | `False` |
+| `FRONTEND_URL` | Your frontend URL. Used in email links and always allowed by CORS. |
 | `ALLOWED_HOSTS` | Your production domain, e.g. `mediflow-ai.onrender.com` |
 | `CORS_ALLOWED_ORIGINS` | Your frontend URL, e.g. `https://mediflow-ai.vercel.app` |
 
@@ -43,6 +45,10 @@ Set all of the following in your hosting platform's environment variable setting
 
 | Variable | Notes |
 |---|---|
+| `DEMO_ADMIN_PASSWORD`, `DEMO_DOCTOR_PASSWORD`, `DEMO_PATIENT_PASSWORD` | Demo accounts are created only when these are set. If an existing demo account still has the old public password, the next deploy replaces it with this value. |
+| `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` | Sends email over HTTPS. Use this on Render's free plan, which blocks SMTP. |
+| `GROQ_MODEL` | Set this when Groq retires the default model. |
+| `ALLOW_ALL_DAYS` | `True` opens the clinic on Sundays. Doctors' own working days still apply. |
 | `SENTRY_DSN` | From https://sentry.io — free tier. Enables error monitoring in production. |
 | `EMAIL_HOST` | SMTP server hostname (e.g. `smtp.gmail.com`) for real email delivery |
 | `EMAIL_PORT` | `587` for TLS |
@@ -77,6 +83,14 @@ Set all of the following in your hosting platform's environment variable setting
 > - **Restrict them** using Django's `@login_required` decorator or an IP allowlist in your reverse proxy / hosting platform
 
 This was intentionally left open for development and portfolio review purposes.
+
+---
+
+## Render Free Plan Limits
+
+- **Database:** a free Postgres database expires 30 days after creation and is deleted 14 days later. Upgrade it, or use another Postgres host, for a site that must stay online.
+- **Uploaded files:** the disk is wiped on every restart and deploy, so uploaded medical reports are lost. Use permanent file storage for real use.
+- **Background services:** Celery Beat needs its own paid service. Without it, daily reminders are not sent automatically; an admin can send them from the dashboard.
 
 ---
 

@@ -15,12 +15,12 @@ import DoctorLayout from '../../components/doctor/DoctorLayout';
 import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import AnimatedNumber from '../../components/common/AnimatedNumber';
+import { getTodayString, parseLocalDate, toLocalDateString } from '../../utils/date';
 
 /* ── helpers ─────────────────────────────────────────────── */
-const getTodayString = () => new Date().toISOString().split('T')[0];
 
 const getWeekDays = (dateStr) => {
-  const date = new Date(dateStr);
+  const date = parseLocalDate(dateStr);
   const day = date.getDay(); // 0=Sun
   const monday = new Date(date);
   monday.setDate(date.getDate() - ((day + 6) % 7)); // shift to Monday
@@ -30,8 +30,6 @@ const getWeekDays = (dateStr) => {
     return d;
   });
 };
-
-const toDateString = (d) => d.toISOString().split('T')[0];
 
 const DAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -137,7 +135,7 @@ const DoctorSchedulePage = () => {
         {/* ── WEEK STRIP ──────────────────────────────────── */}
         <div className="flex gap-2 overflow-x-auto pb-1">
           {weekDays.map((d, i) => {
-            const ds = toDateString(d);
+            const ds = toLocalDateString(d);
             const isActive = ds === selectedDate;
             const isToday = ds === todayStr;
             return (

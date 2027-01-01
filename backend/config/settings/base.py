@@ -112,13 +112,18 @@ MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
+# Public address of the frontend. Used for links in emails and always allowed by CORS.
+FRONTEND_URL = env('FRONTEND_URL', default='https://medi-flow-ai-steel.vercel.app').rstrip('/')
+
 # CORS Configuration
 CORS_ALLOWED_ORIGINS = env.list('CORS_ALLOWED_ORIGINS', default=[
     'http://localhost:5173',
     'http://127.0.0.1:5173',
 ])
-CORS_ALLOW_ALL_ORIGINS = env.bool('CORS_ALLOW_ALL_ORIGINS', default=True)
-CORS_ALLOW_CREDENTIALS = True
+if FRONTEND_URL not in CORS_ALLOWED_ORIGINS:
+    CORS_ALLOWED_ORIGINS.append(FRONTEND_URL)
+CORS_ALLOW_ALL_ORIGINS = env.bool('CORS_ALLOW_ALL_ORIGINS', default=False)
+CORS_ALLOW_CREDENTIALS = False  # Logins use a Bearer token, not cookies.
 
 # REST Framework Configuration
 REST_FRAMEWORK = {
@@ -130,6 +135,7 @@ REST_FRAMEWORK = {
         'anon': '5/minute',
         'ai_chat': '15/minute',
         'registration': '10/hour',
+        'password_reset': '30/hour',
     },
 }
 
@@ -147,6 +153,8 @@ SPECTACULAR_SETTINGS = {
 
 # Groq API Configuration
 GROQ_API_KEY = env('GROQ_API_KEY', default='')
+# Groq retires models regularly: https://console.groq.com/docs/deprecations
+GROQ_MODEL = env('GROQ_MODEL', default='openai/gpt-oss-120b')
 
 # Sentry — optional error tracking (free tier at sentry.io). Leave blank to disable (zero cost).
 SENTRY_DSN = env('SENTRY_DSN', default='')

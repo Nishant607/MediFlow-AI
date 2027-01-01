@@ -1,3 +1,5 @@
+import { toLocalDateString } from './date';
+
 /**
  * Universal Report Generation & Export Utility for MediFlow AI
  * Supports:
@@ -32,7 +34,7 @@ export const exportToCSV = (filename, headers, rows) => {
   link.setAttribute('href', url);
   link.setAttribute(
     'download',
-    `${filename.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.csv`
+    `${filename.replace(/\s+/g, '_')}_${toLocalDateString(new Date())}.csv`
   );
   document.body.appendChild(link);
   link.click();
@@ -107,7 +109,7 @@ export const exportToExcel = (filename, sheetName, headers, rows) => {
   link.setAttribute('href', url);
   link.setAttribute(
     'download',
-    `${filename.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xls`
+    `${filename.replace(/\s+/g, '_')}_${toLocalDateString(new Date())}.xls`
   );
   document.body.appendChild(link);
   link.click();

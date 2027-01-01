@@ -23,9 +23,9 @@ import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import AnimatedNumber from '../../components/common/AnimatedNumber';
 import { format12Hour } from '../../utils/timeHelper';
+import { getTodayString } from '../../utils/date';
 
 /* ── helpers ─────────────────────────────────────────────── */
-const getTodayString = () => new Date().toISOString().split('T')[0];
 
 const getInitials = (name = '') =>
   name

@@ -95,6 +95,10 @@ axiosClient.interceptors.response.use(
       return axiosClient(originalRequest);
     } catch (refreshError) {
       processQueue(refreshError, null);
+      // Keep the session if the server could not answer; only a refused token is final.
+      if (refreshError.response?.status !== 401) {
+        return Promise.reject(refreshError);
+      }
       localStorage.removeItem('access_token');
       localStorage.removeItem('refresh_token');
       if (window.location.pathname !== '/login') {

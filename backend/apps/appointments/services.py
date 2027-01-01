@@ -5,10 +5,10 @@ from apps.appointments.constants import (
     CLINIC_START_TIME,
     CLINIC_END_TIME,
     SLOT_DURATION_MINUTES,
-    CLINIC_CLOSED_WEEKDAY,
-    ALLOW_ALL_DAYS
+    CLINIC_CLOSED_WEEKDAY
 )
 from apps.appointments.models import Appointment
+from apps.doctors.names import bare_doctor_name
 
 DAY_MAP = {
     'mon': 0, 'tue': 1, 'wed': 2, 'thu': 3, 'fri': 4, 'sat': 5, 'sun': 6,
@@ -71,19 +71,21 @@ def parse_doctor_schedule(available_time_str):
     if len(valid_times) >= 2:
         start_time = valid_times[0]
         end_time = valid_times[1]
+        if start_time >= end_time:  # For example '9-5' without AM/PM
+            start_time, end_time = default_start, default_end
 
     return allowed_days, start_time, end_time
 
 
 def generate_clinic_slots(start_time=None, end_time=None):
-    """Generates all 30-minute time slots between start_time and end_time (inclusive)."""
+    """Generates all 30-minute time slots that finish by end_time."""
     start = start_time or CLINIC_START_TIME
     end = end_time or CLINIC_END_TIME
     slots = []
     current_dt = datetime.combine(datetime.today(), start)
     end_dt = datetime.combine(datetime.today(), end)
 
-    while current_dt <= end_dt:
+    while current_dt + timedelta(minutes=SLOT_DURATION_MINUTES) <= end_dt:
         slots.append(current_dt.time())
         current_dt += timedelta(minutes=SLOT_DURATION_MINUTES)
     return slots
@@ -118,11 +120,11 @@ def get_available_slots(doctor, target_date):
     doctor_avail = getattr(doctor, 'available_time', '')
     allowed_days, start_time, end_time = parse_doctor_schedule(doctor_avail)
 
-    if target_date.weekday() not in allowed_days and CLINIC_CLOSED_WEEKDAY >= 0:
+    if target_date.weekday() not in allowed_days:
         day_name = target_date.strftime('%A')
         return {
             "is_closed": True,
-            "message": f"Dr. {getattr(doctor.user, 'full_name', 'Doctor')} is not available on {day_name}s ({doctor_avail or 'Off Duty'}).",
+            "message": f"Dr. {bare_doctor_name(doctor.user.full_name)} is not available on {day_name}s ({doctor_avail or 'Off Duty'}).",
             "available_slots": []
         }
 
@@ -191,7 +193,7 @@ def is_slot_bookable(doctor, target_date, target_time):
     doctor_avail = getattr(doctor, 'available_time', '')
     allowed_days, start_time, end_time = parse_doctor_schedule(doctor_avail)
 
-    if target_date.weekday() not in allowed_days and CLINIC_CLOSED_WEEKDAY >= 0:
+    if target_date.weekday() not in allowed_days:
         return False, f"Doctor is not available on {target_date.strftime('%A')}s ({doctor_avail})."
 
     all_slots = generate_clinic_slots(start_time, end_time)

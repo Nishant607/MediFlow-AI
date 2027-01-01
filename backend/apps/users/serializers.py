@@ -1,11 +1,46 @@
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import Avg, Count
+from django.utils import timezone
 from apps.users.models import User
 from apps.patients.models import PatientProfile
 from apps.doctors.models import DoctorProfile
 from apps.departments.models import Department
+
+
+def validate_birth_date(value):
+    if value and value > timezone.localdate():
+        raise serializers.ValidationError('Date of birth cannot be in the future.')
+    return value
+
+
+def check_password_strength(password, user=None):
+    """Applies AUTH_PASSWORD_VALIDATORS and reports problems as a normal API error."""
+    try:
+        validate_password(password, user=user)
+    except DjangoValidationError as exc:
+        raise serializers.ValidationError(list(exc.messages))
+
+
+class RegistrationChecksMixin:
+    """Email and password rules shared by patient and doctor registration."""
+
+    def validate_email(self, value):
+        value = value.strip().lower()
+        if User.objects.filter(email__iexact=value).exists():
+            raise serializers.ValidationError('user with this email already exists.')
+        return value
+
+    def validate(self, attrs):
+        user = User(email=attrs['email'], full_name=attrs.get('full_name', ''))
+        try:
+            check_password_strength(attrs['password'], user)
+        except serializers.ValidationError as exc:
+            raise serializers.ValidationError({'password': exc.detail})
+        return attrs
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
@@ -29,6 +64,9 @@ class PatientProfileSerializer(serializers.ModelSerializer):
             'allergies',
             'chronic_conditions',
         )
+
+    def validate_date_of_birth(self, value):
+        return validate_birth_date(value)
 
 
 class DoctorProfileSerializer(serializers.ModelSerializer):
@@ -86,18 +124,29 @@ class DoctorProfileSerializer(serializers.ModelSerializer):
         }
 
 
-class PatientRegisterSerializer(serializers.ModelSerializer):
-    name = serializers.CharField(source='full_name', write_only=True)
-    phone = serializers.CharField(write_only=True, required=False, allow_blank=True)
+class DoctorProfileUpdateSerializer(serializers.ModelSerializer):
+    """The fields a doctor may change on their own profile."""
+
+    class Meta:
+        model = DoctorProfile
+        fields = ('specialization', 'qualification', 'experience_years', 'available_time')
+
+
+class PatientRegisterSerializer(RegistrationChecksMixin, serializers.ModelSerializer):
+    name = serializers.CharField(source='full_name', max_length=255, write_only=True)
+    phone = serializers.CharField(max_length=20, write_only=True, required=False, allow_blank=True)
     date_of_birth = serializers.DateField(write_only=True, required=False, allow_null=True)
-    gender = serializers.CharField(write_only=True, required=False, allow_blank=True)
+    gender = serializers.CharField(max_length=20, write_only=True, required=False, allow_blank=True)
 
     class Meta:
         model = User
         fields = ('id', 'email', 'name', 'password', 'phone', 'date_of_birth', 'gender')
         extra_kwargs = {
-            'password': {'write_only': True, 'min_length': 6},
+            'password': {'write_only': True},
         }
+
+    def validate_date_of_birth(self, value):
+        return validate_birth_date(value)
 
     def create(self, validated_data):
         phone = validated_data.pop('phone', '')
@@ -120,24 +169,24 @@ class PatientRegisterSerializer(serializers.ModelSerializer):
         return user
 
 
-class DoctorRegisterSerializer(serializers.ModelSerializer):
-    name = serializers.CharField(source='full_name', write_only=True)
-    specialization = serializers.CharField(write_only=True)
-    experience_years = serializers.IntegerField(write_only=True, default=0)
-    qualification = serializers.CharField(write_only=True)
+class DoctorRegisterSerializer(RegistrationChecksMixin, serializers.ModelSerializer):
+    name = serializers.CharField(source='full_name', max_length=255, write_only=True)
+    specialization = serializers.CharField(max_length=100, write_only=True)
+    experience_years = serializers.IntegerField(min_value=0, write_only=True, default=0)
+    qualification = serializers.CharField(max_length=255, write_only=True)
     department = serializers.PrimaryKeyRelatedField(
         queryset=Department.objects.all(),
         write_only=True,
         required=False,
         allow_null=True
     )
-    available_time = serializers.CharField(write_only=True, required=False, default='Mon-Sat, 9AM-5PM')
+    available_time = serializers.CharField(max_length=255, write_only=True, required=False, default='Mon-Sat, 9AM-5PM')
 
     class Meta:
         model = User
         fields = ('id', 'email', 'name', 'password', 'specialization', 'experience_years', 'qualification', 'department', 'available_time')
         extra_kwargs = {
-            'password': {'write_only': True, 'min_length': 6},
+            'password': {'write_only': True},
         }
 
     def create(self, validated_data):
@@ -183,6 +232,13 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return token
 
     def validate(self, attrs):
+        # Older accounts may be stored with capital letters, so match in any case.
+        email = attrs[self.username_field].strip()
+        matches = list(User.objects.filter(email__iexact=email)[:2])
+        if len(matches) == 1:
+            email = matches[0].email
+        attrs[self.username_field] = email
+
         data = super().validate(attrs)
         data['user'] = UserMeSerializer(self.user).data
         return data

@@ -3,6 +3,7 @@ from django.dispatch import receiver
 from apps.medical_records.models import Prescription
 from apps.billing.models import Invoice, InvoiceItem
 from apps.billing.constants import CONSULTATION_FEE
+from apps.notifications.dispatch import notify_after_commit
 
 
 @receiver(post_save, sender=Prescription)
@@ -18,4 +19,4 @@ def create_invoice_for_completed_consultation(sender, instance, created, **kwarg
             amount=CONSULTATION_FEE
         )
         from apps.notifications.tasks import send_invoice_generated_notification
-        send_invoice_generated_notification.delay(invoice.id)
+        notify_after_commit(send_invoice_generated_notification, invoice.id)

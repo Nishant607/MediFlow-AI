@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Stethoscope, User, Mail, Lock, Briefcase, Award, Building2, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { registerDoctor, getDepartments } from '../../api/authApi';
+import { getApiError } from '../../utils/apiError';
 
 const RegisterDoctor = () => {
   const [formData, setFormData] = useState({
@@ -54,7 +55,7 @@ const RegisterDoctor = () => {
         const data = err.response.data;
         if (data.email) setError(`Email: ${data.email.join(', ')}`);
         else if (data.detail) setError(data.detail);
-        else setError('Registration failed. Please check your inputs.');
+        else setError(getApiError(err, 'Registration failed. Please check your inputs.'));
       } else {
         setError('Network error. Please try again later.');
       }
@@ -266,7 +267,7 @@ const RegisterDoctor = () => {
                     type="password"
                     name="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={formData.password}
                     onChange={handleChange}
                     className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#005A9C] focus:ring-2 focus:ring-[#005A9C]/15 transition-all"

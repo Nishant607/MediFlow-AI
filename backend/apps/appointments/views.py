@@ -16,6 +16,9 @@ from apps.appointments.serializers import (
 from apps.users.permissions import IsPatient, IsDoctor, IsApprovedDoctor, IsAdmin
 from apps.audit.models import AuditLog
 from apps.audit.signals import get_client_ip
+from apps.doctors.names import bare_doctor_name
+from apps.notifications.dispatch import notify_after_commit
+from apps.patients.models import PatientProfile
 
 
 class AppointmentCreateView(generics.CreateAPIView):
@@ -34,6 +37,19 @@ class AppointmentCreateView(generics.CreateAPIView):
 
         try:
             with transaction.atomic():
+                # Lock the patient so that two simultaneous requests cannot both pass this check.
+                PatientProfile.objects.select_for_update().get(pk=patient_profile.pk)
+                if Appointment.objects.filter(
+                    patient=patient_profile,
+                    appointment_date=appointment_date,
+                    appointment_time=appointment_time,
+                    status='SCHEDULED'
+                ).exists():
+                    return Response(
+                        {"detail": "You already have an appointment at this date and time."},
+                        status=status.HTTP_400_BAD_REQUEST
+                    )
+
                 appointment = Appointment.objects.create(
                     patient=patient_profile,
                     doctor=doctor,
@@ -57,16 +73,7 @@ class AppointmentCreateView(generics.CreateAPIView):
                 status=status.HTTP_400_BAD_REQUEST
             )
 
-        # Dispatch confirmation email and in-app notifications to Patient & Doctor
-        try:
-            from apps.notifications.tasks import send_appointment_booked_notification
-            try:
-                send_appointment_booked_notification.delay(appointment.id)
-            except Exception:
-                send_appointment_booked_notification(appointment.id)
-        except Exception:
-            pass
-
+        # Confirmations are sent by apps.notifications.signals once the booking is committed.
         return Response(
             {
                 "message": "Appointment booked successfully.",
@@ -192,16 +199,7 @@ class CancelAppointmentView(views.APIView):
             ip_address=ip
         )
 
-        # Dispatch cancellation email and in-app notifications
-        try:
-            from apps.notifications.tasks import send_appointment_cancelled_notification
-            try:
-                send_appointment_cancelled_notification.delay(appointment.id)
-            except Exception:
-                send_appointment_cancelled_notification(appointment.id)
-        except Exception:
-            pass
-
+        # Cancellation notices are sent by apps.notifications.signals.
         return Response(
             {
                 "message": "Appointment cancelled successfully.",
@@ -274,14 +272,8 @@ class SubmitAppointmentFeedbackView(views.APIView):
         )
 
         # Notify Doctor & Admins
-        try:
-            from apps.notifications.tasks import send_feedback_submitted_notification
-            try:
-                send_feedback_submitted_notification.delay(feedback.id)
-            except Exception:
-                send_feedback_submitted_notification(feedback.id)
-        except Exception:
-            pass
+        from apps.notifications.tasks import send_feedback_submitted_notification
+        notify_after_commit(send_feedback_submitted_notification, feedback.id)
 
         return Response(
             {
@@ -380,7 +372,7 @@ class RespondFeedbackView(views.APIView):
         # Notify the patient that Admin responded to their feedback
         try:
             from apps.notifications.models import Notification
-            doc_name = feedback.doctor.user.full_name if feedback.doctor and feedback.doctor.user else 'your doctor'
+            doc_name = bare_doctor_name(feedback.doctor.user.full_name)
             note_preview = f' Note: "{admin_note[:100]}"' if admin_note else ''
             Notification.objects.create(
                 user=feedback.patient.user,

@@ -109,6 +109,8 @@ const RESOURCE_CARDS = [
   },
 ];
 
+const SUPPORT_EMAIL = 'support@mediflow.ai';
+
 const AdminHelpCenterPage = () => {
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('All Topics');
@@ -126,10 +128,13 @@ const AdminHelpCenterPage = () => {
 
   const handleTicketSubmit = (e) => {
     e.preventDefault();
+    const subject = encodeURIComponent(`[${ticketCategory}] ${ticketSubject}`);
+    const body = encodeURIComponent(ticketDesc);
+    window.location.href = `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${body}`;
     setShowTicketModal(false);
     setTicketSubject('');
     setTicketDesc('');
-    triggerToast('Support ticket #MED-8492 submitted! Our IT team will contact you shortly.');
+    triggerToast(`Your email app should open now. Send the message to ${SUPPORT_EMAIL} to reach support.`);
   };
 
   const categories = ['All Topics', 'Admin & Security', 'Appointments', 'Billing & Reports', 'AI Knowledge Base'];
@@ -272,7 +277,7 @@ const AdminHelpCenterPage = () => {
           {/* Accordion List */}
           {filteredFaqs.length === 0 ? (
             <div className="py-12 text-center text-xs text-slate-400">
-              No answers matching "{searchQuery}". Try searching for another topic or submit a support ticket below.
+              No answers matching "{searchQuery}". Try searching for another topic or email support below.
             </div>
           ) : (
             <div className="divide-y divide-slate-100">
@@ -366,14 +371,14 @@ const AdminHelpCenterPage = () => {
               </div>
               <h4 className="text-sm font-bold text-slate-900">Dedicated Support Ticket</h4>
               <p className="text-xs text-slate-500">
-                Submit an internal operational ticket for IT escalation.
+                Write an email to the support team.
               </p>
             </div>
             <button
               onClick={() => setShowTicketModal(true)}
               className="pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-emerald-700 hover:underline"
             >
-              <span>Submit Ticket</span>
+              <span>Email Support</span>
               <Send className="w-3.5 h-3.5" />
             </button>
           </div>
@@ -463,7 +468,7 @@ const AdminHelpCenterPage = () => {
                       className="px-5 py-2 bg-[#0EA5C9] hover:bg-[#0b8cb0] text-white font-bold rounded-xl text-xs shadow-xs flex items-center gap-1.5"
                     >
                       <Send className="w-3.5 h-3.5" />
-                      Submit Ticket
+                      Email Support
                     </button>
                   </div>
                 </form>

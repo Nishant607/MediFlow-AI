@@ -23,6 +23,7 @@ import AdminLayout from '../../components/admin/AdminLayout';
 import AdminComingSoon from '../../components/admin/AdminComingSoon';
 import Skeleton from '../../components/common/Skeleton';
 import { exportToExcel, printMedicalReport } from '../../utils/reportGenerator';
+import { toLocalDateString } from '../../utils/date';
 
 /* ── Stat card with left-border accent style ───────────────── */
 const StatCard = ({ label, value, icon: Icon, borderColor, iconBg, iconColor, comingSoon }) => {
@@ -128,7 +129,7 @@ const AdminPatientsPage = () => {
   const handleExportExcel = () => {
     if (!stats) return;
     exportToExcel(
-      `patient_statistics_${new Date().toISOString().slice(0, 10)}`,
+      `patient_statistics_${toLocalDateString(new Date())}`,
       'Patient Statistics',
       ['Metric', 'Value', 'Notes'],
       [

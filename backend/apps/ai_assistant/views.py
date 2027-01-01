@@ -18,7 +18,7 @@ from apps.ai_assistant.serializers import (
 from apps.ai_assistant.throttles import AIChatThrottle
 from apps.ai_assistant.services.guardrails import is_emergency_message, EMERGENCY_RESPONSE
 from apps.ai_assistant.services.retrieval import get_relevant_chunks
-from apps.ai_assistant.services.llm_client import get_llm_response
+from apps.ai_assistant.services.llm_client import get_llm_response, is_failure_message
 from apps.ai_assistant.services.text_extraction import extract_text
 from apps.ai_assistant.services.chunking import split_into_chunks
 from apps.ai_assistant.services.report_summarizer import summarize_report
@@ -67,7 +67,7 @@ class ChatView(views.APIView):
                 grounded = False
             else:
                 reply = get_llm_response(chunks, user_message)
-                grounded = True
+                grounded = not is_failure_message(reply)
 
         # Save assistant message
         Message.objects.create(
@@ -197,6 +197,7 @@ class DocumentDeleteView(views.APIView):
 
 class ReportSummaryView(views.APIView):
     permission_classes = [IsPatient | IsApprovedDoctor]
+    throttle_classes = [AIChatThrottle]
 
     def post(self, request, report_id):
         if getattr(request.user, 'role', '') == 'patient':
@@ -222,6 +223,7 @@ class ReportSummaryView(views.APIView):
 
 class PatientHistorySummaryView(views.APIView):
     permission_classes = [IsApprovedDoctor]
+    throttle_classes = [AIChatThrottle]
 
     def post(self, request, patient_id):
         patient = get_object_or_404(PatientProfile, id=patient_id)

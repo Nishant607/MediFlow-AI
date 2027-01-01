@@ -2,21 +2,28 @@ from datetime import timedelta
 from celery import shared_task
 from django.conf import settings
 from django.utils import timezone
+from django.utils.html import conditional_escape, escape
+from django.utils.safestring import mark_safe
 
 from apps.appointments.models import Appointment
 from apps.billing.models import Invoice
+from apps.doctors.names import bare_doctor_name
 from apps.notifications.models import Notification
 from apps.notifications.email_service import dispatch_email
 
-PORTAL_URL = getattr(settings, 'FRONTEND_URL', 'https://medi-flow-ai-steel.vercel.app')
+PORTAL_URL = settings.FRONTEND_URL
 
 
 def _render_email_html(title: str, subtitle: str, badge_text: str, badge_color: str, rows: list[tuple[str, str]], footer_note: str, action_url: str = '', action_text: str = '') -> str:
-    """Builds a responsive, beautifully styled clinical HTML email template."""
+    """Builds a responsive, beautifully styled clinical HTML email template.
+
+    Row labels and values are escaped here. `subtitle` and `footer_note` are HTML,
+    so callers must escape any user-provided text they put in them.
+    """
     rows_html = "".join([
         f"""<tr>
-            <td style="padding: 10px 14px; font-weight: 600; color: #475569; width: 38%; border-bottom: 1px solid #f1f5f9; font-size: 14px;">{label}</td>
-            <td style="padding: 10px 14px; color: #0f172a; font-weight: 500; border-bottom: 1px solid #f1f5f9; font-size: 14px;">{value}</td>
+            <td style="padding: 10px 14px; font-weight: 600; color: #475569; width: 38%; border-bottom: 1px solid #f1f5f9; font-size: 14px;">{conditional_escape(label)}</td>
+            <td style="padding: 10px 14px; color: #0f172a; font-weight: 500; border-bottom: 1px solid #f1f5f9; font-size: 14px;">{conditional_escape(value)}</td>
         </tr>"""
         for label, value in rows
     ])
@@ -122,7 +129,7 @@ def send_appointment_booked_notification(appointment_id):
     patient_phone = getattr(patient_profile, 'phone', '') or 'Not provided'
     patient_gender = getattr(patient_profile, 'gender', '') or 'Not provided'
 
-    doctor_name = doctor_user.full_name if doctor_user else 'Doctor'
+    doctor_name = bare_doctor_name(doctor_user.full_name if doctor_user else 'Doctor')
     doctor_email = doctor_user.email if doctor_user else ''
     doctor_spec = getattr(doctor_profile, 'specialization', '') or 'General Practice'
     department_name = doctor_profile.department.name if doctor_profile.department else 'General Medicine'
@@ -168,7 +175,7 @@ MediFlow AI Healthcare Center
 """
     patient_html = _render_email_html(
         title="Appointment Confirmed",
-        subtitle=f"Hello <strong>{patient_name}</strong>, your consultation at MediFlow AI has been successfully booked.",
+        subtitle=f"Hello <strong>{escape(patient_name)}</strong>, your consultation at MediFlow AI has been successfully booked.",
         badge_text="CONFIRMED",
         badge_color="#10b981",
         rows=[
@@ -178,7 +185,7 @@ MediFlow AI Healthcare Center
             ("Time Slot", time_str),
             ("Reason / Purpose", reason),
             ("Consultation Fee", "Rs. 500.00"),
-            ("Status", "<span style='color: #059669; font-weight: 700;'>Confirmed</span>"),
+            ("Status", mark_safe("<span style='color: #059669; font-weight: 700;'>Confirmed</span>")),
         ],
         footer_note="<strong>Tip:</strong> Please arrive 10-15 minutes prior to your slot. Bring past medical records or prescriptions for a faster consultation.",
         action_url=f"{PORTAL_URL}/patient/appointments",
@@ -221,13 +228,13 @@ NEW APPOINTMENT DETAILS
 ==================================================
 
 You can review patient history and enter clinical notes directly from your Doctor Portal:
-{PORTAL_URL}/doctor/appointments
+{PORTAL_URL}/doctor/schedule
 
 MediFlow AI Clinical Suite
 """
         doc_html = _render_email_html(
             title="New Patient Appointment Scheduled",
-            subtitle=f"Dear <strong>Dr. {doctor_name}</strong>, a new consultation has been booked on your calendar.",
+            subtitle=f"Dear <strong>Dr. {escape(doctor_name)}</strong>, a new consultation has been booked on your calendar.",
             badge_text="NEW BOOKING",
             badge_color="#0284c7",
             rows=[
@@ -239,10 +246,10 @@ MediFlow AI Clinical Suite
                 ("Time Slot", time_str),
                 ("Department", department_name),
                 ("Chief Complaint", reason),
-                ("Status", "<span style='color: #0284c7; font-weight: 700;'>Scheduled</span>"),
+                ("Status", mark_safe("<span style='color: #0284c7; font-weight: 700;'>Scheduled</span>")),
             ],
             footer_note="You can access the patient's full medical records, history, and write digital prescriptions in your Doctor Portal.",
-            action_url=f"{PORTAL_URL}/doctor/appointments",
+            action_url=f"{PORTAL_URL}/doctor/schedule",
             action_text="Open Doctor Portal"
         )
 
@@ -270,7 +277,7 @@ def send_appointment_cancelled_notification(appointment_id):
     doctor_user = getattr(appointment.doctor, 'user', None)
 
     patient_name = patient_user.full_name or patient_user.email
-    doctor_name = doctor_user.full_name if doctor_user else 'Doctor'
+    doctor_name = bare_doctor_name(doctor_user.full_name if doctor_user else 'Doctor')
     department_name = appointment.doctor.department.name if appointment.doctor.department else 'General'
 
     date_str = str(appointment.appointment_date)
@@ -297,7 +304,7 @@ Hospital Helpline: 102 | MediFlow AI Healthcare
 """
     patient_html = _render_email_html(
         title="Appointment Cancelled",
-        subtitle=f"Hello <strong>{patient_name}</strong>, your scheduled appointment has been cancelled.",
+        subtitle=f"Hello <strong>{escape(patient_name)}</strong>, your scheduled appointment has been cancelled.",
         badge_text="CANCELLED",
         badge_color="#ef4444",
         rows=[
@@ -305,7 +312,7 @@ Hospital Helpline: 102 | MediFlow AI Healthcare
             ("Department", department_name),
             ("Date", date_str),
             ("Time Slot", time_str),
-            ("Status", "<span style='color: #dc2626; font-weight: 700;'>Cancelled</span>"),
+            ("Status", mark_safe("<span style='color: #dc2626; font-weight: 700;'>Cancelled</span>")),
         ],
         footer_note="If this was accidental or you would like to reschedule with another slot, you can easily book through your patient portal.",
         action_url=f"{PORTAL_URL}/patient/appointments",
@@ -329,17 +336,17 @@ Hospital Helpline: 102 | MediFlow AI Healthcare
         )
         doc_html = _render_email_html(
             title="Appointment Cancelled by Patient",
-            subtitle=f"Dear <strong>Dr. {doctor_name}</strong>, the consultation slot below has been cancelled.",
+            subtitle=f"Dear <strong>Dr. {escape(doctor_name)}</strong>, the consultation slot below has been cancelled.",
             badge_text="CANCELLED",
             badge_color="#ef4444",
             rows=[
                 ("Patient Name", patient_name),
                 ("Date", date_str),
                 ("Time Slot", time_str),
-                ("Status", "<span style='color: #dc2626; font-weight: 700;'>Cancelled</span>"),
+                ("Status", mark_safe("<span style='color: #dc2626; font-weight: 700;'>Cancelled</span>")),
             ],
             footer_note="This time slot has been freed up on your schedule for other patients.",
-            action_url=f"{PORTAL_URL}/doctor/appointments",
+            action_url=f"{PORTAL_URL}/doctor/schedule",
             action_text="View Schedule"
         )
         if doctor_user.email:
@@ -373,7 +380,7 @@ def send_invoice_generated_notification(invoice_id):
 
     invoice_html = _render_email_html(
         title="Medical Invoice Generated",
-        subtitle=f"Hello <strong>{patient_name}</strong>, your invoice for the hospital consultation has been generated.",
+        subtitle=f"Hello <strong>{escape(patient_name)}</strong>, your invoice for the hospital consultation has been generated.",
         badge_text="INVOICE",
         badge_color="#0284c7",
         rows=[
@@ -415,7 +422,7 @@ def send_appointment_reminders(target_date=None):
         doctor_user = getattr(appt.doctor, 'user', None)
 
         patient_name = patient_user.full_name or patient_user.email
-        doctor_name = doctor_user.full_name if doctor_user else 'Doctor'
+        doctor_name = bare_doctor_name(doctor_user.full_name if doctor_user else 'Doctor')
         department_name = appt.doctor.department.name if appt.doctor.department else 'General'
 
         date_str = str(appt.appointment_date)
@@ -458,7 +465,7 @@ MediFlow AI Healthcare
 """
         patient_html = _render_email_html(
             title="Appointment Reminder",
-            subtitle=f"Hello <strong>{patient_name}</strong>, a friendly reminder that you have an appointment scheduled for tomorrow.",
+            subtitle=f"Hello <strong>{escape(patient_name)}</strong>, a friendly reminder that you have an appointment scheduled for tomorrow.",
             badge_text="REMINDER",
             badge_color="#f59e0b",
             rows=[
@@ -467,7 +474,7 @@ MediFlow AI Healthcare
                 ("Date", f"{date_str} (Tomorrow)"),
                 ("Time Slot", time_str),
                 ("Reason", reason),
-                ("Status", "<span style='color: #059669; font-weight: 700;'>Confirmed</span>"),
+                ("Status", mark_safe("<span style='color: #059669; font-weight: 700;'>Confirmed</span>")),
             ],
             footer_note="<strong>Checklist:</strong> Please arrive 15 minutes before your time. Don't forget your previous medical records.",
             action_url=f"{PORTAL_URL}/patient/appointments",
@@ -507,7 +514,7 @@ MediFlow AI Clinical Suite
 """
             doc_html = _render_email_html(
                 title="Schedule Reminder: Upcoming Consultation",
-                subtitle=f"Dear <strong>Dr. {doctor_name}</strong>, you have an appointment scheduled for tomorrow.",
+                subtitle=f"Dear <strong>Dr. {escape(doctor_name)}</strong>, you have an appointment scheduled for tomorrow.",
                 badge_text="DOCTOR REMINDER",
                 badge_color="#f59e0b",
                 rows=[
@@ -516,10 +523,10 @@ MediFlow AI Clinical Suite
                     ("Date", f"{date_str} (Tomorrow)"),
                     ("Time Slot", time_str),
                     ("Chief Complaint", reason),
-                    ("Status", "<span style='color: #0284c7; font-weight: 700;'>Scheduled</span>"),
+                    ("Status", mark_safe("<span style='color: #0284c7; font-weight: 700;'>Scheduled</span>")),
                 ],
                 footer_note="Access digital consultation and patient history from your Doctor Portal.",
-                action_url=f"{PORTAL_URL}/doctor/appointments",
+                action_url=f"{PORTAL_URL}/doctor/schedule",
                 action_text="Open Doctor Portal"
             )
 
@@ -550,7 +557,7 @@ def send_doctor_registration_pending_notification(doctor_profile_id):
         return
 
     doctor_user = doctor_profile.user
-    doctor_name = doctor_user.full_name or doctor_user.email
+    doctor_name = bare_doctor_name(doctor_user.full_name or doctor_user.email)
     specialization = doctor_profile.specialization or 'Specialist'
     department_name = doctor_profile.department.name if doctor_profile.department else 'General'
     qualification = doctor_profile.qualification or 'Not specified'
@@ -584,7 +591,7 @@ def send_doctor_registration_pending_notification(doctor_profile_id):
     )
     html_body = _render_email_html(
         title="New Doctor Approval Required",
-        subtitle=f"A new practitioner <strong>Dr. {doctor_name}</strong> has registered and is awaiting verification.",
+        subtitle=f"A new practitioner <strong>Dr. {escape(doctor_name)}</strong> has registered and is awaiting verification.",
         badge_text="PENDING APPROVAL",
         badge_color="#f59e0b",
         rows=[
@@ -594,7 +601,7 @@ def send_doctor_registration_pending_notification(doctor_profile_id):
             ("Department", department_name),
             ("Qualification", qualification),
             ("Experience", f"{exp_years} year(s)"),
-            ("Status", "<span style='color: #d97706; font-weight: 700;'>Pending Approval</span>"),
+            ("Status", mark_safe("<span style='color: #d97706; font-weight: 700;'>Pending Approval</span>")),
         ],
         footer_note="Please verify the practitioner's credentials in the Staff Directory before granting clinical portal access.",
         action_url=f"{PORTAL_URL}/admin/staff?tab=PENDING",
@@ -627,7 +634,7 @@ def send_doctor_approved_notification(doctor_profile_id):
         return
 
     doctor_user = doctor_profile.user
-    doctor_name = doctor_user.full_name or doctor_user.email
+    doctor_name = bare_doctor_name(doctor_user.full_name or doctor_user.email)
     department_name = doctor_profile.department.name if doctor_profile.department else 'General'
 
     msg = f"Congratulations Dr. {doctor_name}! Your account has been approved by Admin."
@@ -640,14 +647,14 @@ def send_doctor_approved_notification(doctor_profile_id):
     if doctor_user.email:
         html_body = _render_email_html(
             title="Doctor Profile Approved",
-            subtitle=f"Welcome aboard, <strong>Dr. {doctor_name}</strong>! Your MediFlow AI account is now active.",
+            subtitle=f"Welcome aboard, <strong>Dr. {escape(doctor_name)}</strong>! Your MediFlow AI account is now active.",
             badge_text="APPROVED",
             badge_color="#10b981",
             rows=[
                 ("Doctor Name", f"Dr. {doctor_name}"),
                 ("Department", department_name),
                 ("Specialization", doctor_profile.specialization or "Specialist"),
-                ("Status", "<span style='color: #059669; font-weight: 700;'>Approved & Active</span>"),
+                ("Status", mark_safe("<span style='color: #059669; font-weight: 700;'>Approved & Active</span>")),
             ],
             footer_note="You can now sign in to view your schedule, start consultations, and manage patients.",
             action_url=f"{PORTAL_URL}/doctor/dashboard",
@@ -676,7 +683,7 @@ def send_feedback_request_notification(appointment_id):
     patient_user = appointment.patient.user
     doctor_user = getattr(appointment.doctor, 'user', None)
     patient_name = patient_user.full_name or patient_user.email
-    doctor_name = doctor_user.full_name if doctor_user else 'Doctor'
+    doctor_name = bare_doctor_name(doctor_user.full_name if doctor_user else 'Doctor')
     department_name = appointment.doctor.department.name if appointment.doctor.department else 'General'
     date_str = str(appointment.appointment_date)
 
@@ -691,7 +698,7 @@ def send_feedback_request_notification(appointment_id):
         rate_url = f"{PORTAL_URL}/patient/appointments?tab=past&rate={appointment.id}"
         html_body = _render_email_html(
             title="How Was Your Consultation?",
-            subtitle=f"Hello <strong>{patient_name}</strong>, thank you for visiting MediFlow AI. We'd love your quick feedback on your visit with <strong>Dr. {doctor_name}</strong>.",
+            subtitle=f"Hello <strong>{escape(patient_name)}</strong>, thank you for visiting MediFlow AI. We'd love your quick feedback on your visit with <strong>Dr. {escape(doctor_name)}</strong>.",
             badge_text="FEEDBACK",
             badge_color="#f59e0b",
             rows=[
@@ -699,7 +706,7 @@ def send_feedback_request_notification(appointment_id):
                 ("Department", department_name),
                 ("Visit Date", date_str),
             ],
-            footer_note="Your 1–5 star rating helps Dr. " + doctor_name + " and our clinical quality team continuously improve patient care.",
+            footer_note="Your 1–5 star rating helps Dr. " + escape(doctor_name) + " and our clinical quality team continuously improve patient care.",
             action_url=rate_url,
             action_text="Rate & Review Visit"
         )
@@ -729,7 +736,7 @@ def send_feedback_submitted_notification(feedback_id):
 
     patient_name = fb.patient.user.full_name or fb.patient.user.email
     doctor_user = fb.doctor.user
-    doctor_name = doctor_user.full_name if doctor_user else 'Doctor'
+    doctor_name = bare_doctor_name(doctor_user.full_name if doctor_user else 'Doctor')
     department_name = fb.doctor.department.name if fb.doctor.department else 'General'
 
     # 1. Notify the Doctor
@@ -748,7 +755,7 @@ def send_feedback_submitted_notification(feedback_id):
 
     html_body = _render_email_html(
         title=f"{prefix} ({fb.rating} / 5 ★)",
-        subtitle=f"<strong>{patient_name}</strong> submitted feedback following their consultation with <strong>Dr. {doctor_name}</strong>.",
+        subtitle=f"<strong>{escape(patient_name)}</strong> submitted feedback following their consultation with <strong>Dr. {escape(doctor_name)}</strong>.",
         badge_text="CRITICAL" if is_critical else "FEEDBACK",
         badge_color="#ef4444" if is_critical else "#0284c7",
         rows=[

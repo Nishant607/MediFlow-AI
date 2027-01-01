@@ -38,6 +38,11 @@ spec:
                 configMapKeyRef:
                   name: mediflow-config
                   key: REDIS_URL
+            - name: CORS_ALLOWED_ORIGINS
+              valueFrom:
+                configMapKeyRef:
+                  name: mediflow-config
+                  key: CORS_ALLOWED_ORIGINS
             - name: SECRET_KEY
               valueFrom:
                 secretKeyRef:

@@ -1,31 +1,51 @@
-from datetime import timedelta
 import logging
-import secrets
-from rest_framework import generics, status, views
+from django.db import transaction
+from rest_framework import generics, serializers, status, views
 from rest_framework.response import Response
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from rest_framework.throttling import AnonRateThrottle
-from rest_framework_simplejwt.views import TokenObtainPairView, TokenRefreshView
+from rest_framework_simplejwt.views import TokenObtainPairView
 from django.contrib.auth.signals import user_logged_in, user_login_failed
 from django.utils import timezone
+from django.utils.html import escape
 
-from apps.users.models import User, PasswordResetOTP
+from apps.users.models import User
+from apps.users.otp import consume_otp, issue_otp
 from apps.users.serializers import (
     PatientRegisterSerializer,
     DoctorRegisterSerializer,
     CustomTokenObtainPairSerializer,
-    UserMeSerializer
+    DoctorProfileUpdateSerializer,
+    PatientProfileSerializer,
+    UserMeSerializer,
+    check_password_strength,
 )
 from apps.users.permissions import IsAdmin
-from apps.users.throttles import RegistrationThrottle
+from apps.users.throttles import (
+    LoginAccountThrottle,
+    LoginThrottle,
+    PasswordResetAccountThrottle,
+    PasswordResetThrottle,
+    RegistrationThrottle,
+)
+from apps.notifications.dispatch import notify_after_commit
 from django.db.models import Sum
 from apps.billing.models import Invoice, InvoiceItem
 from apps.patients.models import PatientProfile
 from apps.doctors.models import DoctorProfile
 from apps.appointments.models import Appointment
 
+logger = logging.getLogger(__name__)
+
+
+def first_error(detail):
+    """Returns the first readable message in a (possibly nested) DRF error."""
+    while isinstance(detail, (dict, list)) and detail:
+        detail = next(iter(detail.values())) if isinstance(detail, dict) else detail[0]
+    return str(detail)
+
 
 class PatientRegisterView(generics.CreateAPIView):
+    authentication_classes = []  # An expired token must not block a public page.
     permission_classes = [AllowAny]
     throttle_classes = [RegistrationThrottle]
     serializer_class = PatientRegisterSerializer
@@ -46,6 +66,7 @@ class PatientRegisterView(generics.CreateAPIView):
 
 
 class DoctorRegisterView(generics.CreateAPIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
     throttle_classes = [RegistrationThrottle]
     serializer_class = DoctorRegisterSerializer
@@ -54,15 +75,8 @@ class DoctorRegisterView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
-        if hasattr(user, 'doctor_profile') and user.doctor_profile:
-            try:
-                from apps.notifications.tasks import send_doctor_registration_pending_notification
-                try:
-                    send_doctor_registration_pending_notification.delay(user.doctor_profile.id)
-                except Exception:
-                    send_doctor_registration_pending_notification(user.doctor_profile.id)
-            except Exception as notify_err:
-                logging.getLogger(__name__).warning("Doctor pending notification failed: %s", notify_err)
+        from apps.notifications.tasks import send_doctor_registration_pending_notification
+        notify_after_commit(send_doctor_registration_pending_notification, user.doctor_profile.id)
         headers = self.get_success_headers(serializer.data)
         return Response(
             {
@@ -74,28 +88,12 @@ class DoctorRegisterView(generics.CreateAPIView):
         )
 
 
-class LoginThrottle(AnonRateThrottle):
-    rate = '5/minute'
-
-
 class CustomTokenObtainPairView(TokenObtainPairView):
     permission_classes = [AllowAny]
     serializer_class = CustomTokenObtainPairSerializer
-    throttle_classes = [LoginThrottle]
+    throttle_classes = [LoginThrottle, LoginAccountThrottle]
 
     def post(self, request, *args, **kwargs):
-        # Auto-seed demo accounts on first login attempt if they do not exist yet
-        email = request.data.get('email', '').strip().lower()
-        if email and ('mediflow.ai' in email):
-            from apps.users.models import User
-            if not User.objects.filter(email='admin@mediflow.ai').exists():
-                try:
-                    from django.core.management import call_command
-                    call_command('seed_demo_data')
-                except Exception as seed_err:
-                    import logging
-                    logging.getLogger(__name__).warning("Auto-seed error: %s", seed_err)
-
         serializer = self.get_serializer(data=request.data)
         try:
             serializer.is_valid(raise_exception=True)
@@ -119,211 +117,171 @@ class UserMeView(generics.RetrieveUpdateAPIView):
     def get_object(self):
         return self.request.user
 
+    # Shorter names that the frontend may also send.
+    PATIENT_FIELD_ALIASES = {
+        'phone': ('phone',),
+        'date_of_birth': ('date_of_birth', 'dob'),
+        'gender': ('gender',),
+        'blood_group': ('blood_group',),
+        'emergency_contact_name': ('emergency_contact_name', 'emergency_name'),
+        'emergency_contact_phone': ('emergency_contact_phone', 'emergency_phone'),
+        'emergency_contact_relation': ('emergency_contact_relation', 'emergency_relation'),
+        'allergies': ('allergies',),
+        'chronic_conditions': ('chronic_conditions',),
+    }
+    DOCTOR_FIELD_ALIASES = {
+        'specialization': ('specialization',),
+        'qualification': ('qualification',),
+        'available_time': ('available_time',),
+        'experience_years': ('experience_years', 'experience'),
+    }
+
+    def _profile_serializer(self, user, data):
+        if user.role == 'patient' and hasattr(user, 'patient_profile'):
+            profile, aliases, serializer_class = (
+                user.patient_profile, self.PATIENT_FIELD_ALIASES, PatientProfileSerializer
+            )
+        elif user.role == 'doctor' and hasattr(user, 'doctor_profile'):
+            profile, aliases, serializer_class = (
+                user.doctor_profile, self.DOCTOR_FIELD_ALIASES, DoctorProfileUpdateSerializer
+            )
+        else:
+            return None
+
+        changes = {}
+        for field, names in aliases.items():
+            value = next((data[name] for name in names if data.get(name) is not None), None)
+            # An empty date input means "not filled in".
+            if value is None or (field == 'date_of_birth' and value == ''):
+                continue
+            changes[field] = value
+        return serializer_class(profile, data=changes, partial=True)
+
     def update(self, request, *args, **kwargs):
         user = self.get_object()
-        full_name = request.data.get('full_name')
+        new_password = str(request.data.get('new_password') or '').strip()
+        reset_otp = str(request.data.get('reset_otp') or '').strip()
+        try:
+            if reset_otp and new_password:
+                # Outside the transaction below, so that wrong guesses stay counted.
+                check_password_strength(new_password, user)
+                if not consume_otp(user, reset_otp):
+                    raise serializers.ValidationError('Invalid or expired OTP code.')
+                user.set_password(new_password)
+
+            # All or nothing: a rejected field must not leave a half-saved profile.
+            with transaction.atomic():
+                self._apply_update(user, request.data)
+        except serializers.ValidationError as exc:
+            return Response(
+                {'detail': first_error(exc.detail), 'errors': exc.detail},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+        return Response(self.get_serializer(user).data, status=status.HTTP_200_OK)
+
+    def _apply_update(self, user, data):
+        full_name = data.get('full_name')
         if full_name:
-            user.full_name = full_name
-            user.save()
+            user.full_name = serializers.CharField(max_length=255).run_validation(full_name)
 
-        # Update password if provided (either via current_password or reset_otp)
-        current_password = (request.data.get('current_password') or '').strip()
-        new_password = (request.data.get('new_password') or '').strip()
-        reset_otp = (request.data.get('reset_otp') or '').strip()
+        profile_serializer = self._profile_serializer(user, data)
+        if profile_serializer is not None:
+            profile_serializer.is_valid(raise_exception=True)
+            profile_serializer.save()
 
-        if reset_otp and new_password:
-            otp_obj = PasswordResetOTP.objects.filter(
-                user=user,
-                otp_code=reset_otp,
-                is_used=False,
-                expires_at__gt=timezone.now()
-            ).order_by('-created_at').first()
-            if not otp_obj:
-                return Response({'detail': 'Invalid or expired OTP code.'}, status=status.HTTP_400_BAD_REQUEST)
-            if len(new_password) < 6:
-                return Response({'detail': 'New password must be at least 6 characters long.'}, status=status.HTTP_400_BAD_REQUEST)
-            otp_obj.is_used = True
-            otp_obj.save()
-            user.set_password(new_password)
-            user.save()
-        elif current_password and new_password:
+        new_password = str(data.get('new_password') or '').strip()
+        current_password = str(data.get('current_password') or '').strip()
+        if new_password and current_password and not data.get('reset_otp'):
             if not user.check_password(current_password):
-                return Response({'detail': 'Current password is incorrect.'}, status=status.HTTP_400_BAD_REQUEST)
-            if len(new_password) < 6:
-                return Response({'detail': 'New password must be at least 6 characters long.'}, status=status.HTTP_400_BAD_REQUEST)
+                raise serializers.ValidationError('Current password is incorrect.')
+            check_password_strength(new_password, user)
             user.set_password(new_password)
-            user.save()
-
-        # Update patient profile if provided
-        if user.role == 'patient' and hasattr(user, 'patient_profile'):
-            profile = user.patient_profile
-            phone = request.data.get('phone')
-            dob = request.data.get('date_of_birth') or request.data.get('dob')
-            gender = request.data.get('gender')
-            blood_group = request.data.get('blood_group')
-            emergency_name = request.data.get('emergency_contact_name') or request.data.get('emergency_name')
-            emergency_phone = request.data.get('emergency_contact_phone') or request.data.get('emergency_phone')
-            emergency_relation = request.data.get('emergency_contact_relation') or request.data.get('emergency_relation')
-            allergies = request.data.get('allergies')
-            chronic_conditions = request.data.get('chronic_conditions')
-
-            if phone is not None:
-                profile.phone = phone
-            if dob:
-                profile.date_of_birth = dob
-            if gender is not None:
-                profile.gender = gender
-            if blood_group is not None:
-                profile.blood_group = blood_group
-            if emergency_name is not None:
-                profile.emergency_contact_name = emergency_name
-            if emergency_phone is not None:
-                profile.emergency_contact_phone = emergency_phone
-            if emergency_relation is not None:
-                profile.emergency_contact_relation = emergency_relation
-            if allergies is not None:
-                profile.allergies = allergies
-            if chronic_conditions is not None:
-                profile.chronic_conditions = chronic_conditions
-            profile.save()
-
-        # Update doctor profile if provided
-        elif user.role == 'doctor' and hasattr(user, 'doctor_profile'):
-            profile = user.doctor_profile
-            specialization = request.data.get('specialization')
-            available_time = request.data.get('available_time')
-            qualification = request.data.get('qualification')
-            experience_years = request.data.get('experience_years') or request.data.get('experience')
-
-            if specialization is not None:
-                profile.specialization = specialization
-            if available_time is not None:
-                profile.available_time = available_time
-            if qualification is not None:
-                profile.qualification = qualification
-            if experience_years is not None:
-                try:
-                    profile.experience_years = int(experience_years)
-                except (ValueError, TypeError):
-                    pass
-            profile.save()
-
-        serializer = self.get_serializer(user)
-        return Response(serializer.data, status=status.HTTP_200_OK)
-
+        user.save()
 
 class ForgotPasswordView(views.APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetThrottle, PasswordResetAccountThrottle]
 
     def post(self, request):
-        try:
-            email = request.data.get('email', '').strip().lower()
-            if not email:
-                return Response({'detail': 'Email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
+        email = str(request.data.get('email') or '').strip()
+        if not email:
+            return Response({'detail': 'Email address is required.'}, status=status.HTTP_400_BAD_REQUEST)
 
-            user = User.objects.filter(email__iexact=email).first()
-            if not user:
-                # Consistent response for security to avoid email enumeration
-                return Response({
-                    'message': 'If this email is registered, a 6-digit verification code has been sent.'
-                }, status=status.HTTP_200_OK)
+        # The same answer whether or not the account exists, so emails cannot be probed.
+        sent = Response({
+            'message': 'If this email is registered, a 6-digit verification code has been sent.'
+        }, status=status.HTTP_200_OK)
 
-            # Generate secure 6-digit OTP code
-            otp_code = f"{secrets.randbelow(900000) + 100000}"
-            expires_at = timezone.now() + timedelta(minutes=10)
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            return sent
 
-            # Invalidate previous unexpired OTPs and create new record with auto-migration fallback
-            try:
-                PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
-                PasswordResetOTP.objects.create(
-                    user=user,
-                    otp_code=otp_code,
-                    expires_at=expires_at
-                )
-            except Exception as db_err:
-                import logging
-                logging.getLogger(__name__).warning("OTP table lookup error, running migrations: %s", db_err)
-                try:
-                    from django.core.management import call_command
-                    call_command('migrate', interactive=False)
-                    PasswordResetOTP.objects.filter(user=user, is_used=False).update(is_used=True)
-                    PasswordResetOTP.objects.create(
-                        user=user,
-                        otp_code=otp_code,
-                        expires_at=expires_at
-                    )
-                except Exception as e2:
-                    logging.getLogger(__name__).exception("Failed to create OTP record: %s", e2)
-                    return Response({'detail': f'Database table error: {str(e2)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        otp_code = issue_otp(user)
 
-            # Send email with OTP code
-            subject = 'MediFlow AI — Password Reset Verification Code'
-            plain_message = (
-                f"Hello {user.full_name or 'User'},\n\n"
-                f"You have requested to reset your password for your MediFlow AI account.\n\n"
-                f"Your 6-digit verification code is:\n"
-                f"   >> {otp_code} <<\n\n"
-                f"This code will expire in 10 minutes.\n"
-                f"If you did not request this, please ignore this email.\n\n"
-                f"Warm regards,\n"
-                f"MediFlow AI Clinical Team"
-            )
-            html_message = (
-                f'<!DOCTYPE html>'
-                f'<html>'
-                f'<body style="font-family:\'Segoe UI\',Helvetica,Arial,sans-serif;background-color:#f8fafc;margin:0;padding:24px;color:#1e293b;">'
-                f'<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">'
-                f'  <div style="background:linear-gradient(135deg,#0098A6,#0284c7);padding:24px;text-align:center;color:#ffffff;">'
-                f'    <h1 style="margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">MediFlow AI</h1>'
-                f'    <p style="margin:4px 0 0;font-size:12px;opacity:0.9;">Clinical Healthcare Platform</p>'
-                f'  </div>'
-                f'  <div style="padding:28px 24px;">'
-                f'    <p style="font-size:14px;margin-top:0;">Hello <strong>{user.full_name or "User"}</strong>,</p>'
-                f'    <p style="font-size:13px;color:#475569;line-height:1.5;">You requested to reset your password for your MediFlow account. Use the 6-digit code below to set your new password:</p>'
-                f'    <div style="background:#f0fdfa;border:2px dashed #0098A6;border-radius:12px;padding:16px;text-align:center;margin:20px 0;">'
-                f'      <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#0098A6;letter-spacing:1px;margin-bottom:6px;">Verification Code</div>'
-                f'      <div style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#0f766e;">{otp_code}</div>'
-                f'    </div>'
-                f'    <p style="font-size:12px;color:#64748b;margin-bottom:0;">This code will expire in <strong>10 minutes</strong>. If you did not request this reset, you can safely ignore this email.</p>'
-                f'  </div>'
-                f'  <div style="background:#f1f5f9;padding:14px 24px;text-align:center;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;">'
-                f'    &copy; MediFlow AI Clinical Systems &bull; 24/7 Healthcare'
-                f'  </div>'
-                f'</div>'
-                f'</body>'
-                f'</html>'
-            )
-            from apps.notifications.email_service import dispatch_email
-            email_sent = dispatch_email(
-                recipient_email=user.email,
-                subject=subject,
-                plain_text=plain_message,
-                html_content=html_message
-            )
+        subject = 'MediFlow AI — Password Reset Verification Code'
+        plain_message = (
+            f"Hello {user.full_name or 'User'},\n\n"
+            f"You have requested to reset your password for your MediFlow AI account.\n\n"
+            f"Your 6-digit verification code is:\n"
+            f"   >> {otp_code} <<\n\n"
+            f"This code will expire in 10 minutes.\n"
+            f"If you did not request this, please ignore this email.\n\n"
+            f"Warm regards,\n"
+            f"MediFlow AI Clinical Team"
+        )
+        html_message = (
+            f'<!DOCTYPE html>'
+            f'<html>'
+            f'<body style="font-family:\'Segoe UI\',Helvetica,Arial,sans-serif;background-color:#f8fafc;margin:0;padding:24px;color:#1e293b;">'
+            f'<div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:16px;border:1px solid #e2e8f0;overflow:hidden;box-shadow:0 4px 6px -1px rgba(0,0,0,0.05);">'
+            f'  <div style="background:linear-gradient(135deg,#0098A6,#0284c7);padding:24px;text-align:center;color:#ffffff;">'
+            f'    <h1 style="margin:0;font-size:22px;font-weight:700;letter-spacing:-0.5px;">MediFlow AI</h1>'
+            f'    <p style="margin:4px 0 0;font-size:12px;opacity:0.9;">Clinical Healthcare Platform</p>'
+            f'  </div>'
+            f'  <div style="padding:28px 24px;">'
+            f'    <p style="font-size:14px;margin-top:0;">Hello <strong>{escape(user.full_name or "User")}</strong>,</p>'
+            f'    <p style="font-size:13px;color:#475569;line-height:1.5;">You requested to reset your password for your MediFlow account. Use the 6-digit code below to set your new password:</p>'
+            f'    <div style="background:#f0fdfa;border:2px dashed #0098A6;border-radius:12px;padding:16px;text-align:center;margin:20px 0;">'
+            f'      <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:#0098A6;letter-spacing:1px;margin-bottom:6px;">Verification Code</div>'
+            f'      <div style="font-family:monospace;font-size:32px;font-weight:800;letter-spacing:8px;color:#0f766e;">{otp_code}</div>'
+            f'    </div>'
+            f'    <p style="font-size:12px;color:#64748b;margin-bottom:0;">This code will expire in <strong>10 minutes</strong>. If you did not request this reset, you can safely ignore this email.</p>'
+            f'  </div>'
+            f'  <div style="background:#f1f5f9;padding:14px 24px;text-align:center;font-size:11px;color:#64748b;border-top:1px solid #e2e8f0;">'
+            f'    &copy; MediFlow AI Clinical Systems &bull; 24/7 Healthcare'
+            f'  </div>'
+            f'</div>'
+            f'</body>'
+            f'</html>'
+        )
+        from apps.notifications.email_service import dispatch_email
+        email_sent = dispatch_email(
+            recipient_email=user.email,
+            subject=subject,
+            plain_text=plain_message,
+            html_content=html_message
+        )
 
-            if not email_sent:
-                logging.getLogger(__name__).warning("Password reset OTP email dispatch failed for %s", user.email)
-                return Response({
-                    'detail': 'Unable to send verification email right now. Please try again in a moment.'
-                }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-
+        if not email_sent:
+            logger.warning("Password reset email could not be sent to user %s", user.pk)
             return Response({
-                'message': 'A 6-digit verification code has been sent to your registered email address.'
-            }, status=status.HTTP_200_OK)
-        except Exception as e:
-            import traceback
-            tb = traceback.format_exc()
-            return Response({'detail': f'Server Error: {str(e)}'}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                'detail': 'Unable to send verification email right now. Please try again in a moment.'
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+        return sent
 
 
 class ResetPasswordView(views.APIView):
+    authentication_classes = []
     permission_classes = [AllowAny]
+    throttle_classes = [PasswordResetThrottle]
 
     def post(self, request):
-        email = request.data.get('email', '').strip().lower()
-        otp = request.data.get('otp', '').strip()
-        new_password = request.data.get('new_password', '')
-        confirm_password = request.data.get('confirm_password', '')
+        email = str(request.data.get('email') or '').strip()
+        otp = str(request.data.get('otp') or '').strip()
+        new_password = str(request.data.get('new_password') or '')
+        confirm_password = str(request.data.get('confirm_password') or '')
 
         if not email or not otp or not new_password:
             return Response({'detail': 'Email, verification code, and new password are required.'}, status=status.HTTP_400_BAD_REQUEST)
@@ -331,39 +289,17 @@ class ResetPasswordView(views.APIView):
         if confirm_password and new_password != confirm_password:
             return Response({'detail': 'Passwords do not match.'}, status=status.HTTP_400_BAD_REQUEST)
 
-        if len(new_password) < 6:
-            return Response({'detail': 'New password must be at least 6 characters long.'}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            check_password_strength(new_password)
+        except serializers.ValidationError as exc:
+            return Response({'detail': first_error(exc.detail)}, status=status.HTTP_400_BAD_REQUEST)
 
         user = User.objects.filter(email__iexact=email).first()
-        if not user:
-            return Response({'detail': 'Invalid email or verification code.'}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            otp_record = PasswordResetOTP.objects.filter(
-                user=user,
-                otp_code=otp,
-                is_used=False
-            ).order_by('-created_at').first()
-        except Exception:
-            try:
-                from django.core.management import call_command
-                call_command('migrate', interactive=False)
-                otp_record = PasswordResetOTP.objects.filter(
-                    user=user,
-                    otp_code=otp,
-                    is_used=False
-                ).order_by('-created_at').first()
-            except Exception:
-                otp_record = None
-
-        if not otp_record or not otp_record.is_valid():
+        if not user or not consume_otp(user, otp):
             return Response({'detail': 'Invalid or expired verification code. Please request a new one.'}, status=status.HTTP_400_BAD_REQUEST)
 
         user.set_password(new_password)
         user.save()
-
-        otp_record.is_used = True
-        otp_record.save()
 
         return Response({
             'message': 'Password has been reset successfully! You can now login with your new password.'

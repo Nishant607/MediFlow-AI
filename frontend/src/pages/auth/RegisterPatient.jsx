@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { User, Mail, Phone, Calendar, Lock, UserPlus, AlertCircle, HeartPulse } from 'lucide-react';
 import { registerPatient } from '../../api/authApi';
+import { getApiError } from '../../utils/apiError';
 
 const RegisterPatient = () => {
   const [formData, setFormData] = useState({
@@ -35,7 +36,7 @@ const RegisterPatient = () => {
         const data = err.response.data;
         if (data.email) setError(`Email: ${data.email.join(', ')}`);
         else if (data.detail) setError(data.detail);
-        else setError('Registration failed. Please check your inputs.');
+        else setError(getApiError(err, 'Registration failed. Please check your inputs.'));
       } else {
         setError('Network error. Please try again later.');
       }
@@ -164,9 +165,9 @@ const RegisterPatient = () => {
                   onChange={handleChange}
                   className="w-full bg-white border border-slate-300 rounded-xl px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-[#005A9C] focus:ring-2 focus:ring-[#005A9C]/15 transition-all"
                 >
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
                 </select>
               </div>
             </div>
@@ -183,7 +184,7 @@ const RegisterPatient = () => {
                   type="password"
                   name="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={formData.password}
                   onChange={handleChange}
                   className="w-full bg-white border border-slate-300 rounded-xl pl-10 pr-4 py-2.5 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-[#005A9C] focus:ring-2 focus:ring-[#005A9C]/15 transition-all"

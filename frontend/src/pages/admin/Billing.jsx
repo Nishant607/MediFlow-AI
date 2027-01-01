@@ -34,6 +34,7 @@ import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import { printMedicalReport } from '../../utils/reportGenerator';
 import { formatDoctorName } from '../../utils/nameHelper';
+import { toLocalDateString } from '../../utils/date';
 
 /* ─── Currency Helpers ─── */
 const formatINR = (val) => {
@@ -340,8 +341,8 @@ const AdminBilling = () => {
       inv.appointment_time || 'N/A',
       inv.total_amount || '0.00',
       inv.status || 'PENDING',
-      inv.created_at ? new Date(inv.created_at).toISOString().slice(0, 10) : 'N/A',
-      inv.paid_at ? new Date(inv.paid_at).toISOString().slice(0, 10) : 'N/A',
+      inv.created_at ? toLocalDateString(new Date(inv.created_at)) : 'N/A',
+      inv.paid_at ? toLocalDateString(new Date(inv.paid_at)) : 'N/A',
     ]);
 
     const csvContent =
@@ -352,7 +353,7 @@ const AdminBilling = () => {
     link.setAttribute('href', encodedUri);
     link.setAttribute(
       'download',
-      `mediflow_invoices_analytics_${new Date().toISOString().slice(0, 10)}.csv`
+      `mediflow_invoices_analytics_${toLocalDateString(new Date())}.csv`
     );
     document.body.appendChild(link);
     link.click();
@@ -377,7 +378,7 @@ const AdminBilling = () => {
         inv.patient_detail?.user_full_name || 'N/A',
         formatDoctorName(inv.doctor_detail?.user_full_name, 'N/A'),
         inv.doctor_detail?.specialization || 'N/A',
-        inv.appointment_date || (inv.created_at ? new Date(inv.created_at).toISOString().slice(0, 10) : 'N/A'),
+        inv.appointment_date || (inv.created_at ? toLocalDateString(new Date(inv.created_at)) : 'N/A'),
         `₹${parseFloat(inv.total_amount || 0).toLocaleString('en-IN')}`,
         inv.status || 'PENDING',
       ]),

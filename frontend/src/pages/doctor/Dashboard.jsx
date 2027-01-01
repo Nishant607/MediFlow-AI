@@ -31,14 +31,14 @@ import { formatDoctorName } from '../../utils/nameHelper';
 import Skeleton from '../../components/common/Skeleton';
 import EmptyState from '../../components/common/EmptyState';
 import AnimatedNumber from '../../components/common/AnimatedNumber';
+import { getTodayString, parseLocalDate, toLocalDateString } from '../../utils/date';
 
 /* ── Helpers ──────────────────────────────────────────────── */
-const getTodayString = () => new Date().toISOString().split('T')[0];
 
 const addDays = (dateStr, n) => {
-  const d = new Date(dateStr);
+  const d = parseLocalDate(dateStr);
   d.setDate(d.getDate() + n);
-  return d.toISOString().split('T')[0];
+  return toLocalDateString(d);
 };
 
 const formatDateLabel = (dateStr) => {

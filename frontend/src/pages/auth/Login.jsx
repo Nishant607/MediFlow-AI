@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
   Eye, 
@@ -38,6 +38,7 @@ const Login = () => {
   const [submitting, setSubmitting] = useState(false);
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   // Forgot Password Modal State
   const [forgotModalOpen, setForgotModalOpen] = useState(false);
@@ -87,8 +88,8 @@ const Login = () => {
       setForgotError('Please enter the 6-digit verification code sent to your email.');
       return;
     }
-    if (!forgotNewPass || forgotNewPass.length < 6) {
-      setForgotError('New password must be at least 6 characters.');
+    if (!forgotNewPass || forgotNewPass.length < 8) {
+      setForgotError('New password must be at least 8 characters.');
       return;
     }
     if (forgotNewPass !== forgotConfirmPass) {
@@ -125,7 +126,9 @@ const Login = () => {
 
     try {
       const user = await login(email, password);
-      if (user.role === 'patient') navigate('/patient/dashboard');
+      const requestedPage = location.state?.from;
+      if (requestedPage?.startsWith(`/${user.role}/`)) navigate(requestedPage, { replace: true });
+      else if (user.role === 'patient') navigate('/patient/dashboard');
       else if (user.role === 'doctor') navigate('/doctor/dashboard');
       else if (user.role === 'admin') navigate('/admin/dashboard');
       else navigate('/');
@@ -221,6 +224,12 @@ const Login = () => {
             </div>
 
             {/* Error Message */}
+            {location.state?.message && !error && (
+              <div className="mb-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-medium text-emerald-700">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{location.state.message}</span>
+              </div>
+            )}
             {error && (
               <motion.div
                 initial={{ opacity: 0, y: -6 }}
@@ -511,7 +520,7 @@ const Login = () => {
 
                   <div>
                     <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-                      New Password (Min 6 Characters)
+                      New Password (Min 8 Characters)
                     </label>
                     <div className="relative">
                       <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
@@ -520,7 +529,7 @@ const Login = () => {
                       <input
                         type="password"
                         required
-                        minLength={6}
+                        minLength={8}
                         value={forgotNewPass}
                         onChange={(e) => setForgotNewPass(e.target.value)}
                         placeholder="••••••••"
@@ -540,7 +549,7 @@ const Login = () => {
                       <input
                         type="password"
                         required
-                        minLength={6}
+                        minLength={8}
                         value={forgotConfirmPass}
                         onChange={(e) => setForgotConfirmPass(e.target.value)}
                         placeholder="••••••••"

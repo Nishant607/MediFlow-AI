@@ -39,7 +39,7 @@ def test_patient_registration_success(api_client):
     payload = {
         'email': 'patient@example.com',
         'name': 'Jane Patient',
-        'password': 'password123',
+        'password': 'Sunrise#4821',
         'phone': '1234567890',
         'date_of_birth': '1990-01-01',
         'gender': 'female'
@@ -59,7 +59,7 @@ def test_patient_registration_duplicate_email_fails(api_client):
     payload = {
         'email': 'patient@example.com',
         'name': 'Jane Patient',
-        'password': 'password123'
+        'password': 'Sunrise#4821'
     }
     response1 = api_client.post('/api/auth/register/patient/', payload)
     assert response1.status_code == status.HTTP_201_CREATED
@@ -74,7 +74,7 @@ def test_doctor_registration_creates_unapproved_doctor_by_default(api_client, de
     payload = {
         'email': 'doctor@example.com',
         'name': 'Dr. Smith',
-        'password': 'password123',
+        'password': 'Sunrise#4821',
         'specialization': 'Cardiologist',
         'experience_years': 5,
         'qualification': 'MD',
