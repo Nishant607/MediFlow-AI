@@ -1,5 +1,6 @@
 from django.urls import path
 from apps.ai_assistant.views import (
+    AssistantView,
     ChatView,
     MessageHistoryView,
     DocumentListCreateView,
@@ -10,6 +11,7 @@ from apps.ai_assistant.views import (
 )
 
 urlpatterns = [
+    path('assistant/', AssistantView.as_view(), name='ai-assistant'),
     path('chat/', ChatView.as_view(), name='ai-chat'),
     path('messages/', MessageHistoryView.as_view(), name='ai-messages'),
     path('documents/', DocumentListCreateView.as_view(), name='ai-documents'),

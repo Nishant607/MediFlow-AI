@@ -1,31 +1,68 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { motion } from 'framer-motion';
-import { Send, AlertTriangle, Sparkles, Bot, AlertCircle } from 'lucide-react';
-import { getMessageHistory, sendMessage } from '../../api/aiAssistantApi';
+import { Send, AlertTriangle, Bot, AlertCircle, Trash2, X } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { askAssistant, clearMessages, confirmAction, getMessageHistory } from '../../api/aiAssistantApi';
+import { getApiError } from '../../utils/apiError';
 import ChatBubble from './ChatBubble';
 
-const ChatWindow = () => {
+const ROLE_TEXT = {
+  patient: {
+    intro: 'I can find a doctor, show free times, book or cancel appointments, and explain your bills and prescriptions.',
+    notice: 'I cannot diagnose or suggest medicine. In an emergency, call 112.',
+    suggestions: [
+      'Which doctors are available?',
+      'Mujhe appointment book karna hai',
+      'Meri agli appointment kab hai?',
+      'Do I have any unpaid bills?',
+    ],
+  },
+  doctor: {
+    intro: 'I can show your schedule, your patients and their recorded history, and your reviews.',
+    notice: 'I only report what the records say. Check important details in the record itself.',
+    suggestions: [
+      'Aaj meri kitni appointments hai?',
+      'Show my schedule for this week',
+      'Show my patients',
+      'How are my reviews?',
+    ],
+  },
+  admin: {
+    intro: 'I can show hospital numbers, appointments, unpaid bills and feedback, and prepare doctor approvals and reminders.',
+    notice: 'Answers can contain mistakes. Check important details on the related page.',
+    suggestions: [
+      'Aaj ka hospital summary do',
+      'Which doctors are waiting for approval?',
+      'Show unpaid bills',
+      'Show today\'s appointments',
+    ],
+  },
+};
+
+let lastId = 0;
+const newMessage = (fields) => {
+  lastId += 1;
+  return { id: `new-${lastId}`, created_at: new Date().toISOString(), ...fields };
+};
+
+/** The chat itself. Used in the floating window and, full size, on the AI Assistant pages. */
+const ChatWindow = ({ onClose, className = 'h-[650px] max-h-[80vh] rounded-2xl border border-slate-200/90 shadow-clinic-md' }) => {
+  const { role } = useAuth();
+  const text = ROLE_TEXT[role] || ROLE_TEXT.patient;
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [isSending, setIsSending] = useState(false);
   const [error, setError] = useState('');
-  const messagesEndRef = useRef(null);
-
-  const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  };
+  const listRef = useRef(null);
+  const inputRef = useRef(null);
 
   useEffect(() => {
     const fetchHistory = async () => {
-      setLoadingHistory(true);
       try {
         const data = await getMessageHistory();
-        const list = Array.isArray(data) ? data : data.results || [];
-        setMessages(list);
+        setMessages(Array.isArray(data) ? data : data.results || []);
       } catch (err) {
-        console.error('Failed to fetch message history', err);
-        setError('Failed to load message history.');
+        setError(getApiError(err, 'Could not load your earlier messages.'));
       } finally {
         setLoadingHistory(false);
       }
@@ -34,143 +71,181 @@ const ChatWindow = () => {
   }, []);
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages, isSending]);
+    // Scrolls only the message list, not the page behind it.
+    if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
+  }, [messages, isSending, error]);
 
-  const handleSend = async (e) => {
-    e.preventDefault();
-    if (!input.trim() || isSending) return;
+  const busy = isSending || loadingHistory;
 
-    const userText = input.trim();
+  const send = async (value) => {
+    const userText = value.trim();
+    if (!userText || busy) return;
+
+    const userMessage = newMessage({ role: 'user', content: userText });
     setInput('');
     setError('');
-
-    const optimisticUserMessage = {
-      id: Date.now(),
-      role: 'user',
-      content: userText,
-      created_at: new Date().toISOString(),
-    };
-
-    setMessages((prev) => [...prev, optimisticUserMessage]);
+    setMessages((prev) => [...prev, userMessage]);
     setIsSending(true);
-
     try {
-      const response = await sendMessage(userText);
-      const assistantMessage = {
-        id: Date.now() + 1,
-        role: 'assistant',
-        content: response.reply,
-        created_at: new Date().toISOString(),
-      };
-      setMessages((prev) => [...prev, assistantMessage]);
+      const { reply, actions } = await askAssistant(userText);
+      setMessages((prev) => [...prev, newMessage({ role: 'assistant', content: reply, actions })]);
     } catch (err) {
-      console.error('Error sending message', err);
-      const errorMsg = err.response?.status === 429
-        ? 'Too many requests. Please wait a minute before sending another message.'
-        : err.response?.data?.detail || err.response?.data?.message || 'Failed to send message. Please try again.';
-      setError(errorMsg);
+      // Put the text back so it does not have to be typed again.
+      setMessages((prev) => prev.filter((message) => message.id !== userMessage.id));
+      setInput(userText);
+      setError(
+        err.response?.status === 429
+          ? 'Too many messages. Please wait a minute and try again.'
+          : getApiError(err, 'The message could not be sent. Please try again.')
+      );
     } finally {
       setIsSending(false);
+      inputRef.current?.focus();
+    }
+  };
+
+  const updateAction = (messageId, index, changes) =>
+    setMessages((prev) =>
+      prev.map((message) =>
+        message.id === messageId
+          ? { ...message, actions: message.actions.map((a, i) => (i === index ? { ...a, ...changes } : a)) }
+          : message
+      )
+    );
+
+  const handleConfirm = async (messageId, index) => {
+    const action = messages.find((message) => message.id === messageId).actions[index];
+    updateAction(messageId, index, { status: 'working', error: '' });
+    try {
+      updateAction(messageId, index, { status: 'done', result: await confirmAction(action) });
+    } catch (err) {
+      updateAction(messageId, index, {
+        status: 'waiting',
+        error: getApiError(err, 'This could not be done. Please try again.'),
+      });
+    }
+  };
+
+  const handleClear = async () => {
+    if (!window.confirm('Delete this whole chat?')) return;
+    try {
+      await clearMessages();
+      setMessages([]);
+      setError('');
+    } catch (err) {
+      setError(getApiError(err, 'The chat could not be deleted. Please try again.'));
     }
   };
 
   return (
-    <div className="flex flex-col h-[650px] bg-white border border-slate-200/90 rounded-2xl shadow-clinic-md overflow-hidden">
-      {/* Persistent Non-Dismissible Disclaimer Banner */}
-      <div className="bg-amber-50 border-b border-amber-200 p-3.5 text-amber-900 text-xs flex items-start sm:items-center gap-2.5">
-        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5 sm:mt-0" />
-        <div className="leading-snug">
-          <span className="font-bold text-amber-900 mr-1.5 font-display">Notice:</span>
-          <span>
-            This AI assistant provides general MediFlow hospital information only. It cannot diagnose conditions
-            or replace professional medical advice. In an emergency, call emergency services immediately.
-          </span>
-        </div>
+    <div className={`flex flex-col bg-white overflow-hidden ${className}`}>
+      <div className="bg-[#005A9C] text-white px-4 py-3 flex items-center gap-3">
+        <Bot className="w-5 h-5 shrink-0" />
+        <span className="flex-1 font-bold text-sm font-display">MediFlow Assistant</span>
+        {messages.length > 0 && (
+          <button
+            type="button"
+            onClick={handleClear}
+            disabled={busy}
+            aria-label="Delete chat"
+            title="Delete chat"
+            className="p-1.5 rounded-lg hover:bg-white/15 disabled:opacity-50"
+          >
+            <Trash2 className="w-4 h-4" />
+          </button>
+        )}
+        {onClose && (
+          <button type="button" onClick={onClose} aria-label="Close chat" className="p-1.5 rounded-lg hover:bg-white/15">
+            <X className="w-5 h-5" />
+          </button>
+        )}
       </div>
 
-      {/* Message List Area */}
-      <div className="flex-1 p-4 sm:p-6 overflow-y-auto space-y-3 bg-[#F8FAFC]">
+      <div className="bg-amber-50 border-b border-amber-200 px-4 py-2 text-amber-900 text-[11px] leading-snug flex items-start gap-2">
+        <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-px" />
+        <span>{text.notice} Messages are processed by an outside AI service (Groq).</span>
+      </div>
+
+      <div ref={listRef} aria-live="polite" className="flex-1 min-h-0 p-4 overflow-y-auto bg-[#F8FAFC]">
         {loadingHistory ? (
-          <div className="flex flex-col items-center justify-center py-16 text-slate-500 text-xs gap-3">
-            <div className="w-6 h-6 border-2 border-[#005A9C]/30 border-t-[#005A9C] rounded-full animate-spin" />
-            <span>Loading message history...</span>
-          </div>
+          <p className="text-center py-12 text-slate-500 text-xs">Loading your chat...</p>
         ) : messages.length === 0 ? (
-          <div className="text-slate-500 text-sm text-center py-16 space-y-3 max-w-md mx-auto">
-            <div className="w-14 h-14 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-[#005A9C] mx-auto shadow-sm">
-              <Bot className="w-7 h-7" />
+          <div className="text-center py-6 max-w-sm mx-auto">
+            <div className="w-12 h-12 rounded-full bg-blue-50 border border-blue-100 flex items-center justify-center text-[#005A9C] mx-auto">
+              <Bot className="w-6 h-6" />
             </div>
-            <p className="font-bold text-slate-800 font-display text-base">Welcome to MediFlow AI Assistant</p>
-            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-              Ask any question about MediFlow visiting hours, appointment policies, insurance coverage, or department guidelines.
-            </p>
+            <p className="font-bold text-slate-800 font-display mt-3">How can I help?</p>
+            <p className="text-xs text-slate-500 leading-relaxed mt-1.5">{text.intro}</p>
+            <p className="text-xs text-slate-500 mt-1.5">Hindi, English ya Hinglish mein likhein.</p>
+            <div className="flex flex-col gap-2 mt-4">
+              {text.suggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => send(suggestion)}
+                  className="text-left text-xs font-semibold text-[#005A9C] bg-white border border-slate-200 hover:border-[#005A9C] rounded-xl px-3.5 py-2.5"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
-          messages.map((msg) => <ChatBubble key={msg.id} message={msg} />)
+          messages.map((message) => (
+            <ChatBubble
+              key={message.id}
+              message={message}
+              onConfirm={handleConfirm}
+              onDismiss={(messageId, index) => updateAction(messageId, index, { status: 'dismissed', error: '' })}
+            />
+          ))
         )}
 
         {isSending && (
-          <div className="flex flex-col items-start my-2">
-            <motion.div
-              initial={{ opacity: 0, y: 5 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="bg-white px-4 py-3 rounded-2xl rounded-bl-sm border border-slate-200 flex items-center gap-2 text-xs text-slate-600 shadow-sm"
-            >
-              <Bot className="w-3.5 h-3.5 text-[#005A9C]" />
-              <span className="text-slate-500 mr-1">AI Assistant is typing</span>
-              <div className="flex items-center gap-1">
-                <span className="w-1.5 h-1.5 bg-[#005A9C] rounded-full animate-bounce [animation-delay:-0.3s]" />
-                <span className="w-1.5 h-1.5 bg-[#005A9C] rounded-full animate-bounce [animation-delay:-0.15s]" />
-                <span className="w-1.5 h-1.5 bg-[#005A9C] rounded-full animate-bounce" />
-              </div>
-            </motion.div>
+          <div className="inline-flex items-center gap-2 bg-white px-4 py-3 my-2 rounded-2xl rounded-bl-sm border border-slate-200 text-xs text-slate-500">
+            <Bot className="w-3.5 h-3.5 text-[#005A9C]" />
+            Checking...
+            <span className="flex gap-1">
+              <span className="w-1.5 h-1.5 bg-[#005A9C] rounded-full animate-bounce [animation-delay:-0.3s]" />
+              <span className="w-1.5 h-1.5 bg-[#005A9C] rounded-full animate-bounce [animation-delay:-0.15s]" />
+              <span className="w-1.5 h-1.5 bg-[#005A9C] rounded-full animate-bounce" />
+            </span>
           </div>
         )}
 
         {error && (
-          <motion.div
-            initial={{ opacity: 0, y: -5 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="bg-rose-50 border border-rose-200 text-rose-700 p-3.5 rounded-xl text-xs mt-2 flex items-center gap-2"
-          >
-            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-            <span>{error}</span>
-          </motion.div>
+          <div role="alert" className="bg-rose-50 border border-rose-200 text-rose-700 p-3 rounded-xl text-xs mt-2 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </div>
         )}
-        <div ref={messagesEndRef} />
       </div>
 
-      {/* Input Form */}
-      <form onSubmit={handleSend} className="p-3 sm:p-4 bg-white border-t border-slate-200 flex gap-2.5">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          send(input);
+        }}
+        className="p-3 border-t border-slate-200 flex gap-2"
+      >
         <input
+          ref={inputRef}
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Type your question here (e.g. What are the visiting hours?)..."
-          disabled={isSending}
+          aria-label="Your message"
+          placeholder="Type your message..."
           maxLength={1000}
-          className="flex-1 bg-slate-50 text-slate-800 placeholder-slate-400 px-4 py-3 rounded-xl border border-slate-300 text-xs sm:text-sm focus:outline-none focus:border-[#005A9C] focus:ring-2 focus:ring-[#005A9C]/15 transition-all disabled:opacity-50"
+          className="flex-1 min-w-0 bg-slate-50 text-slate-800 placeholder-slate-400 px-4 py-2.5 rounded-xl border border-slate-300 text-base sm:text-sm focus:outline-none focus:border-[#005A9C] focus:ring-2 focus:ring-[#005A9C]/15"
         />
-        <motion.button
-          whileHover={{ scale: 1.02 }}
-          whileTap={{ scale: 0.98 }}
+        <button
           type="submit"
-          disabled={isSending || !input.trim()}
-          className="bg-[#005A9C] hover:bg-[#00477D] disabled:opacity-50 text-white px-5 sm:px-6 py-3 rounded-xl text-xs sm:text-sm font-bold transition-all shadow-sm hover:shadow flex items-center gap-2"
+          disabled={busy || !input.trim()}
+          aria-label="Send message"
+          className="bg-[#005A9C] hover:bg-[#00477D] disabled:opacity-50 text-white px-4 rounded-xl"
         >
-          {isSending ? (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              Sending...
-            </span>
-          ) : (
-            <>
-              <Send className="w-4 h-4" />
-              Send
-            </>
-          )}
-        </motion.button>
+          <Send className="w-4 h-4" />
+        </button>
       </form>
     </div>
   );

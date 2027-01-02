@@ -8,14 +8,10 @@ import {
   ShieldCheck,
   Stethoscope,
   Sparkles,
-  Clock,
   CheckCircle2,
   Users,
   Compass,
-  FileCheck,
-  BookOpen,
   Zap,
-  HelpCircle,
   AlertTriangle,
 } from 'lucide-react';
 
@@ -349,29 +345,6 @@ const ClevelandClinicSections = () => {
           </div>
         </div>
       </motion.section>
-
-      {/* 5. FLOATING AI CHAT TRIGGER */}
-      <Link
-        to="/patient/ai-assistant"
-        className="fixed bottom-6 right-6 z-50 bg-white/95 backdrop-blur-md border border-slate-200/90 shadow-2xl hover:shadow-clinic-lg rounded-full pl-3.5 pr-5 py-2.5 flex items-center gap-3 transition-all duration-200 hover:-translate-y-1 group ring-1 ring-slate-900/5"
-        title="Chat with MediFlow AI Assistant"
-      >
-        <div className="w-9 h-9 rounded-xl bg-[#0EA5C9] flex items-center justify-center text-white shadow-xs group-hover:scale-105 transition-transform">
-          <Sparkles className="w-4 h-4 text-white" />
-        </div>
-        <div className="flex flex-col text-left">
-          <span className="text-xs font-extrabold text-slate-900 group-hover:text-[#0B7EA0] leading-tight">
-            AI Assistant
-          </span>
-          <span className="text-[10px] font-semibold text-slate-400 leading-tight">
-            Ask any question
-          </span>
-        </div>
-        <span className="relative flex h-2 w-2 ml-0.5">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-        </span>
-      </Link>
     </div>
   );
 };

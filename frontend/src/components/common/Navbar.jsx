@@ -97,11 +97,11 @@ const Navbar = () => {
           {/* Right: Emergency Helpline & Support Email */}
           <div className="flex items-center gap-4 sm:gap-6 font-medium">
             <a 
-              href="tel:+11235565523" 
+              href="tel:112" 
               className="flex items-center gap-1.5 hover:text-white/90 transition-opacity"
             >
               <Phone className="w-3.5 h-3.5 text-white/90" />
-              <span>+1-123-556-5523</span>
+              <span>112</span>
             </a>
             <span className="text-white/40 hidden sm:inline">&bull;</span>
             <a 

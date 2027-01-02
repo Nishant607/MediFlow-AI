@@ -155,6 +155,8 @@ SPECTACULAR_SETTINGS = {
 GROQ_API_KEY = env('GROQ_API_KEY', default='')
 # Groq retires models regularly: https://console.groq.com/docs/deprecations
 GROQ_MODEL = env('GROQ_MODEL', default='openai/gpt-oss-120b')
+# The chatbot switches to this model when the main one is rate limited.
+GROQ_FALLBACK_MODEL = env('GROQ_FALLBACK_MODEL', default='openai/gpt-oss-20b')
 
 # Sentry — optional error tracking (free tier at sentry.io). Leave blank to disable (zero cost).
 SENTRY_DSN = env('SENTRY_DSN', default='')

@@ -2,6 +2,7 @@ import React from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './routes/ProtectedRoute';
+import ChatWidget from './components/ai/ChatWidget';
 import Login from './pages/auth/Login';
 import RegisterPatient from './pages/auth/RegisterPatient';
 import RegisterDoctor from './pages/auth/RegisterDoctor';
@@ -287,6 +288,7 @@ function App() {
           {/* Fallback Redirect */}
           <Route path="*" element={<Navigate to="/login" replace />} />
         </Routes>
+        <ChatWidget />
       </BrowserRouter>
     </AuthProvider>
   );

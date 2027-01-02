@@ -1,7 +1,15 @@
 EMERGENCY_KEYWORDS = [
     'chest pain', "can't breathe", 'cannot breathe', 'difficulty breathing',
     'severe bleeding', 'unconscious', 'not breathing', 'suicidal', 'want to die',
-    'overdose', 'seizure', 'stroke', 'heart attack'
+    'overdose', 'seizure', 'stroke', 'heart attack',
+    # Hinglish
+    'seene mein dard', 'seene me dard', 'sine me dard', 'chhati mein dard', 'chati me dard', 'saans nahi',
+    'sans nahi', 'saans lene mein', 'saans lene me', 'behosh', 'khoon beh', 'khoon bah', 'khoon nahi ruk',
+    'dil ka daura', 'suicide', 'khudkushi', 'aatmahatya', 'marna chahta', 'marna chahti', 'mar jana chahta',
+    'mar jana chahti', 'zeher kha', 'zehar kha',
+    # Hindi
+    'सीने में दर्द', 'छाती में दर्द', 'सांस नहीं', 'साँस नहीं', 'सांस लेने में', 'साँस लेने में', 'बेहोश',
+    'दिल का दौरा', 'आत्महत्या', 'खुदकुशी', 'मरना चाहत', 'ज़हर खा', 'जहर खा',
 ]
 
 EMERGENCY_RESPONSE = (

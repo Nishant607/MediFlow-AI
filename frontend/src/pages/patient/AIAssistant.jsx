@@ -31,12 +31,12 @@ const PatientAIAssistant = () => {
               <span className="w-10 h-10 rounded-full bg-[#005A9C]/10 border border-[#005A9C]/20 flex items-center justify-center">
                 <Bot className="w-5 h-5 text-[#005A9C]" />
               </span>
-              <span>AI Patient Information Assistant</span>
+              <span>AI Assistant</span>
             </h1>
             <div className="w-8 h-1 rounded-full bg-[#005A9C] mt-2" />
             <p className="text-slate-500 text-sm mt-2 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#005A9C] flex-shrink-0" />
-              Ask about MediFlow policies, visiting hours, insurance, and department info.
+              Find a doctor, book or cancel an appointment, and ask about your bills, prescriptions or the hospital.
             </p>
           </div>
           <Link

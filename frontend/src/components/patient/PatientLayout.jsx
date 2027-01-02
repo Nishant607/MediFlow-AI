@@ -215,11 +215,11 @@ const PatientLayout = ({ children }) => {
             Urgent medical questions or immediate ambulance support
           </p>
           <a
-            href="tel:+11235565523"
+            href="tel:112"
             className="mt-2.5 flex items-center justify-center gap-1.5 w-full bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 py-1.5 rounded-xl text-xs font-bold transition-all shadow-2xs"
           >
             <Phone className="w-3 h-3 text-rose-600" />
-            <span>+1-123-556-5523</span>
+            <span>112</span>
           </a>
         </div>
       </div>

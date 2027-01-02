@@ -16,6 +16,7 @@ from apps.ai_assistant.serializers import (
     ChatRequestSerializer
 )
 from apps.ai_assistant.throttles import AIChatThrottle
+from apps.ai_assistant.services.assistant import BUSY_MESSAGE, HISTORY_MESSAGES, answer
 from apps.ai_assistant.services.guardrails import is_emergency_message, EMERGENCY_RESPONSE
 from apps.ai_assistant.services.retrieval import get_relevant_chunks
 from apps.ai_assistant.services.llm_client import get_llm_response, is_failure_message
@@ -26,6 +27,7 @@ from apps.ai_assistant.services.patient_summarizer import summarize_patient_hist
 from apps.medical_records.models import MedicalReport
 from apps.medical_records.permissions import user_can_access_patient_records
 from apps.patients.models import PatientProfile
+from apps.departments.models import EmergencyContact
 
 
 class ChatView(views.APIView):
@@ -86,15 +88,62 @@ class ChatView(views.APIView):
         )
 
 
+class AssistantView(views.APIView):
+    """
+    The chatbot for patients, approved doctors and admins. It looks up data the user may see and
+    returns `actions`: cards the user must confirm. Nothing is changed by this endpoint itself.
+    """
+    permission_classes = [IsPatient | IsApprovedDoctor | IsAdmin]
+    throttle_classes = [AIChatThrottle]
+
+    def post(self, request):
+        serializer = ChatRequestSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        text = serializer.validated_data['message']
+        user = request.user
+
+        # Doctors and admins use these words about other people, so only patients get the alert.
+        if user.role == 'patient' and is_emergency_message(text):
+            reply, actions, emergency = self._emergency_reply(), [], True
+        else:
+            recent = list(Message.objects.filter(user=user).order_by('-created_at', '-id')[:HISTORY_MESSAGES])
+            history = [{'role': m.role, 'content': m.content} for m in reversed(recent)]
+            reply, actions = answer(user, [*history, {'role': 'user', 'content': text}])
+            emergency = False
+
+        # A failed answer is shown once but not kept, so it cannot confuse later answers.
+        if reply != BUSY_MESSAGE and not is_failure_message(reply):
+            patient = getattr(user, 'patient_profile', None)
+            Message.objects.create(user=user, patient=patient, role='user', content=text)
+            Message.objects.create(user=user, patient=patient, role='assistant', content=reply)
+
+        return Response({'reply': reply, 'actions': actions, 'emergency': emergency}, status=status.HTTP_200_OK)
+
+    @staticmethod
+    def _emergency_reply():
+        contacts = EmergencyContact.objects.filter(is_active=True).exclude(phone_number='112')[:4]
+        lines = [f'- {contact.name}: {contact.phone_number}' for contact in contacts]
+        return '\n'.join([
+            EMERGENCY_RESPONSE, '',
+            'Yeh emergency ho sakti hai. Turant 112 par call karein ya nazdeeki emergency mein jayein.', '',
+            'Emergency numbers:', '- National emergency number (India): 112', *lines,
+        ])
+
+
 class MessageHistoryView(generics.ListAPIView):
-    permission_classes = [IsPatient | IsApprovedDoctor]
+    permission_classes = [IsPatient | IsApprovedDoctor | IsAdmin]
     serializer_class = MessageSerializer
 
     def get_queryset(self):
         user = self.request.user
         if hasattr(user, 'patient_profile') and user.patient_profile:
-            return Message.objects.filter(Q(user=user) | Q(patient=user.patient_profile)).order_by('created_at')
-        return Message.objects.filter(user=user).order_by('created_at')
+            return Message.objects.filter(Q(user=user) | Q(patient=user.patient_profile)).order_by('created_at', 'id')
+        return Message.objects.filter(user=user).order_by('created_at', 'id')
+
+    def delete(self, request):
+        """Clears the user's own chat."""
+        self.get_queryset().delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class DocumentListCreateView(views.APIView):

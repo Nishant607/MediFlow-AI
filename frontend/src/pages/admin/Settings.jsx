@@ -73,7 +73,7 @@ const AdminSettingsPage = () => {
 
   // 1. Hospital Facility Settings State
   const [facilityName, setFacilityName] = useState('MediFlow AI Healthcare');
-  const [emergencyPhone, setEmergencyPhone] = useState('+1-123-556-5523');
+  const [emergencyPhone, setEmergencyPhone] = useState('112');
   const [supportEmail, setSupportEmail] = useState('support@mediflow.ai');
   const [facilityAddress, setFacilityAddress] = useState('Main Medical Block, Tower A, Health City');
   const [operatingHours, setOperatingHours] = useState('24/7 Emergency & Inpatient Services; OPD 08:00 - 20:00');
@@ -193,7 +193,7 @@ const AdminSettingsPage = () => {
   // Reset to Defaults
   const handleReset = () => {
     setFacilityName('MediFlow AI Healthcare');
-    setEmergencyPhone('+1-123-556-5523');
+    setEmergencyPhone('112');
     setSupportEmail('support@mediflow.ai');
     setFacilityAddress('Main Medical Block, Tower A, Health City');
     setOperatingHours('24/7 Emergency & Inpatient Services; OPD 08:00 - 20:00');

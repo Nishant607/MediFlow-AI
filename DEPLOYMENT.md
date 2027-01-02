@@ -48,6 +48,7 @@ Set all of the following in your hosting platform's environment variable setting
 | `DEMO_ADMIN_PASSWORD`, `DEMO_DOCTOR_PASSWORD`, `DEMO_PATIENT_PASSWORD` | Demo accounts are created only when these are set. If an existing demo account still has the old public password, the next deploy replaces it with this value. |
 | `BREVO_API_KEY`, `BREVO_SENDER_EMAIL` | Sends email over HTTPS. Use this on Render's free plan, which blocks SMTP. |
 | `GROQ_MODEL` | Set this when Groq retires the default model. |
+| `GROQ_FALLBACK_MODEL` | Used by the chatbot when the main model is at its limit. Set this when Groq retires it. |
 | `ALLOW_ALL_DAYS` | `True` opens the clinic on Sundays. Doctors' own working days still apply. |
 | `SENTRY_DSN` | From https://sentry.io — free tier. Enables error monitoring in production. |
 | `EMAIL_HOST` | SMTP server hostname (e.g. `smtp.gmail.com`) for real email delivery |
