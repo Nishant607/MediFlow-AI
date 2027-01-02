@@ -18,7 +18,9 @@ from apps.users.serializers import (
     PatientProfileSerializer,
     UserMeSerializer,
     check_password_strength,
+    validate_photo,
 )
+from apps.users.preferences import clean_preferences
 from apps.users.permissions import IsAdmin
 from apps.users.throttles import (
     LoginAccountThrottle,
@@ -183,6 +185,11 @@ class UserMeView(generics.RetrieveUpdateAPIView):
         full_name = data.get('full_name')
         if full_name:
             user.full_name = serializers.CharField(max_length=255).run_validation(full_name)
+
+        if 'preferences' in data:
+            user.preferences = clean_preferences(user, data['preferences'])
+        if 'photo' in data:
+            user.photo = validate_photo(data['photo'])
 
         profile_serializer = self._profile_serializer(user, data)
         if profile_serializer is not None:

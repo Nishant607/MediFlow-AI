@@ -1,8 +1,8 @@
 from rest_framework import generics
 from rest_framework.permissions import AllowAny, IsAuthenticated
-from apps.departments.models import Department, EmergencyContact
+from apps.departments.models import Department, EmergencyContact, HospitalSettings
 from apps.users.serializers import DepartmentSerializer
-from apps.departments.serializers import EmergencyContactSerializer
+from apps.departments.serializers import EmergencyContactSerializer, HospitalSettingsSerializer
 from apps.users.permissions import IsAdmin
 
 
@@ -22,3 +22,11 @@ class EmergencyContactListView(generics.ListAPIView):
 
     def get_queryset(self):
         return EmergencyContact.objects.filter(is_active=True)
+
+
+class HospitalSettingsView(generics.RetrieveUpdateAPIView):
+    serializer_class = HospitalSettingsSerializer
+    permission_classes = [IsAdmin]
+
+    def get_object(self):
+        return HospitalSettings.load()

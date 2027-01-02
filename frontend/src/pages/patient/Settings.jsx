@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User,
-  Mail,
   Phone,
   Calendar,
   Heart,
@@ -14,9 +13,6 @@ import {
   RefreshCw,
   Save,
   ArrowRight,
-  Info,
-  Clock,
-  Sparkles,
   Camera,
   Trash2,
   Lock,
@@ -62,11 +58,10 @@ const PatientSettingsPage = () => {
 
   // Profile photo hook
   const { photoUrl, uploading, uploadError, handlePhotoChange, removePhoto } =
-    useProfilePhoto(currentUser?.email);
+    useProfilePhoto();
   const photoInputRef = useRef(null);
 
-  // Storage key scoped to user
-  const storageKey = `mediflow_settings_patient_${currentUser?.email || 'default'}`;
+  const preferences = currentUser?.preferences || {};
 
   // Initial name decomposition with safe fallbacks
   const rawFullName = currentUser?.full_name || 'Patient';
@@ -90,12 +85,11 @@ const PatientSettingsPage = () => {
   // 3. Clinical & Medical Alert Notes
   const [allergies, setAllergies] = useState(patientProfile.allergies || '');
   const [chronicConditions, setChronicConditions] = useState(patientProfile.chronic_conditions || '');
-  const [preferredLanguage, setPreferredLanguage] = useState('English');
+  const [preferredLanguage, setPreferredLanguage] = useState(preferences.preferred_language || 'English');
 
   // 4. Notification Toggles
-  const [notifAppointment, setNotifAppointment] = useState(true);
-  const [notifReports, setNotifReports] = useState(true);
-  const [notifTips, setNotifTips] = useState(true);
+  const [emailReminders, setEmailReminders] = useState(preferences.email_reminders !== false);
+  const [emailUpdates, setEmailUpdates] = useState(preferences.email_updates !== false);
 
   // 5. Toast Feedback
   const [toastMessage, setToastMessage] = useState('');
@@ -116,33 +110,6 @@ const PatientSettingsPage = () => {
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpMsg, setOtpMsg] = useState({ type: '', text: '' });
 
-  // Load persisted preferences on mount
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.firstName) setFirstName(parsed.firstName);
-        if (parsed.lastName !== undefined) setLastName(parsed.lastName);
-        if (parsed.phone) setPhone(parsed.phone);
-        if (parsed.dob) setDob(parsed.dob);
-        if (parsed.gender) setGender(formatGender(parsed.gender));
-        if (parsed.bloodGroup) setBloodGroup(parsed.bloodGroup);
-        if (parsed.emergencyName) setEmergencyName(parsed.emergencyName);
-        if (parsed.emergencyRelation) setEmergencyRelation(parsed.emergencyRelation);
-        if (parsed.emergencyPhone) setEmergencyPhone(parsed.emergencyPhone);
-        if (parsed.allergies) setAllergies(parsed.allergies);
-        if (parsed.chronicConditions) setChronicConditions(parsed.chronicConditions);
-        if (parsed.preferredLanguage) setPreferredLanguage(parsed.preferredLanguage);
-        if (parsed.notifAppointment !== undefined) setNotifAppointment(parsed.notifAppointment);
-        if (parsed.notifReports !== undefined) setNotifReports(parsed.notifReports);
-        if (parsed.notifTips !== undefined) setNotifTips(parsed.notifTips);
-      }
-    } catch (e) {
-      console.error('Failed to load patient settings', e);
-    }
-  }, [storageKey]);
-
   const triggerToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3500);
@@ -153,28 +120,8 @@ const PatientSettingsPage = () => {
     e.preventDefault();
     const updatedFullName = `${firstName} ${lastName}`.trim() || 'Patient';
 
-    const payload = {
-      firstName,
-      lastName,
-      fullName: updatedFullName,
-      phone,
-      dob,
-      gender,
-      bloodGroup,
-      emergencyName,
-      emergencyRelation,
-      emergencyPhone,
-      allergies,
-      chronicConditions,
-      preferredLanguage,
-      notifAppointment,
-      notifReports,
-      notifTips,
-      updatedAt: new Date().toISOString(),
-    };
-
     try {
-      await updateCurrentUser({
+      const savedUser = await updateCurrentUser({
         full_name: updatedFullName,
         phone,
         date_of_birth: dob,
@@ -185,28 +132,14 @@ const PatientSettingsPage = () => {
         emergency_contact_phone: emergencyPhone,
         allergies,
         chronic_conditions: chronicConditions,
+        preferences: {
+          preferred_language: preferredLanguage,
+          email_reminders: emailReminders,
+          email_updates: emailUpdates,
+        },
       });
-      localStorage.setItem(storageKey, JSON.stringify(payload));
-
-      if (currentUser && setCurrentUser) {
-        setCurrentUser({
-          ...currentUser,
-          full_name: updatedFullName,
-          patient_profile: {
-            ...currentUser.patient_profile,
-            phone,
-            date_of_birth: dob,
-            gender,
-            blood_group: bloodGroup,
-            emergency_contact_name: emergencyName,
-            emergency_contact_relation: emergencyRelation,
-            emergency_contact_phone: emergencyPhone,
-            allergies,
-            chronic_conditions: chronicConditions,
-          },
-        });
-      }
-      triggerToast('Patient profile & medical preferences saved successfully!');
+      setCurrentUser(savedUser);
+      triggerToast('Settings saved to your account.');
     } catch (err) {
       console.error('Error saving settings', err);
       triggerToast(getApiError(err, 'Could not save settings. Please try again.'));
@@ -226,22 +159,10 @@ const PatientSettingsPage = () => {
     setEmergencyPhone(patientProfile.emergency_contact_phone || '');
     setAllergies(patientProfile.allergies || '');
     setChronicConditions(patientProfile.chronic_conditions || '');
-    setPreferredLanguage('English');
-    setNotifAppointment(true);
-    setNotifReports(true);
-    setNotifTips(true);
-    try {
-      localStorage.removeItem(storageKey);
-      if (currentUser && setCurrentUser) {
-        setCurrentUser({
-          ...currentUser,
-          full_name: rawFullName,
-        });
-      }
-      triggerToast('Settings reset to default profile.');
-    } catch (err) {
-      console.error(err);
-    }
+    setPreferredLanguage(preferences.preferred_language || 'English');
+    setEmailReminders(preferences.email_reminders !== false);
+    setEmailUpdates(preferences.email_updates !== false);
+    triggerToast('Unsaved changes were undone.');
   };
 
   // Inline OTP Request Handler
@@ -736,46 +657,27 @@ const PatientSettingsPage = () => {
                   Appointment &amp; Care Notifications
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Stay updated on scheduled doctor consultations and diagnostic reports
+                  Choose which emails you get. Booking and cancellation emails are always sent, and everything also appears under the bell icon.
                 </p>
               </div>
 
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">
-                      Appointment Reminders (SMS &amp; Email)
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Receive alerts 24 hours and 2 hours before scheduled consultations
-                    </p>
+                    <p className="text-xs font-bold text-slate-800">Appointment Reminders</p>
+                    <p className="text-[11px] text-slate-500">Email the day before an appointment</p>
                   </div>
-                  <ToggleSwitch checked={notifAppointment} onChange={setNotifAppointment} />
+                  <ToggleSwitch checked={emailReminders} onChange={setEmailReminders} />
                 </div>
 
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">
-                      Lab &amp; Diagnostic Result Ready Alerts
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Instant notification once doctor signs and releases lab records
-                    </p>
+                    <p className="text-xs font-bold text-slate-800">Bills &amp; Feedback</p>
+                    <p className="text-[11px] text-slate-500">Email when a bill is ready, and a request to rate your visit</p>
                   </div>
-                  <ToggleSwitch checked={notifReports} onChange={setNotifReports} />
+                  <ToggleSwitch checked={emailUpdates} onChange={setEmailUpdates} />
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                  <div>
-                    <p className="text-xs font-bold text-slate-800">
-                      Preventive Health Tips &amp; Vaccine Schedules
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Periodic wellness advice and routine seasonal checkup notices
-                    </p>
-                  </div>
-                  <ToggleSwitch checked={notifTips} onChange={setNotifTips} />
-                </div>
               </div>
             </div>
 
@@ -1026,7 +928,7 @@ const PatientSettingsPage = () => {
                   onClick={handleReset}
                   className="px-4 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-all"
                 >
-                  Reset Defaults
+                  Undo Changes
                 </button>
                 <button
                   type="submit"

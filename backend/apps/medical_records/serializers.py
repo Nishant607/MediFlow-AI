@@ -1,8 +1,10 @@
 from rest_framework import serializers
+from django.db.models import Sum
 from django.utils import timezone
 from apps.medical_records.models import MedicalReport, Prescription
-from apps.medical_records.validators import validate_report_file
+from apps.medical_records.validators import MAX_TOTAL_SIZE_PER_PATIENT, validate_report_file
 from apps.appointments.models import Appointment
+from apps.storage.models import StoredFile
 
 
 class MedicalReportSerializer(serializers.ModelSerializer):
@@ -22,6 +24,12 @@ class MedicalReportUploadSerializer(serializers.ModelSerializer):
 
     def validate_file(self, value):
         validate_report_file(value)
+        names = MedicalReport.objects.filter(
+            patient=self.context['request'].user.patient_profile
+        ).values_list('file', flat=True)
+        used = StoredFile.objects.filter(name__in=list(names)).aggregate(total=Sum('size'))['total'] or 0
+        if used + value.size > MAX_TOTAL_SIZE_PER_PATIENT:
+            raise serializers.ValidationError('Your 30 MB of report storage is full. Please upload a smaller file.')
         return value
 
 

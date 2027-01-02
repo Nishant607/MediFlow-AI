@@ -9,6 +9,26 @@ class Department(models.Model):
         return self.name
 
 
+class HospitalSettings(models.Model):
+    """The hospital's own details, edited by an admin. There is only one row."""
+    name = models.CharField(max_length=150, default='MediFlow AI Healthcare')
+    emergency_phone = models.CharField(max_length=30, default='112')
+    reception_phone = models.CharField(max_length=30, blank=True, default='')
+    support_email = models.EmailField(blank=True, default='')
+    address = models.CharField(max_length=255, blank=True, default='')
+    operating_hours = models.CharField(max_length=255, blank=True, default='')
+
+    class Meta:
+        verbose_name_plural = 'hospital settings'
+
+    def __str__(self):
+        return self.name
+
+    @classmethod
+    def load(cls):
+        return cls.objects.get_or_create(pk=1)[0]
+
+
 class EmergencyContact(models.Model):
     AMBULANCE = 'AMBULANCE'
     EMERGENCY_DEPT = 'EMERGENCY_DEPT'

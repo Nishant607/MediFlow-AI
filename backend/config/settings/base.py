@@ -40,6 +40,7 @@ INSTALLED_APPS = [
     'apps.notifications',
     'apps.ai_assistant',
     'apps.audit',
+    'apps.storage',
 ]
 
 MIDDLEWARE = [
@@ -110,6 +111,10 @@ STATIC_URL = 'static/'
 STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+STORAGES = {
+    'default': {'BACKEND': 'apps.storage.backend.DatabaseStorage'},
+    'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
+}
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # Public address of the frontend. Used for links in emails and always allowed by CORS.

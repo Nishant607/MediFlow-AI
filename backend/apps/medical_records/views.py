@@ -72,15 +72,14 @@ class ReportDownloadView(views.APIView):
                 status=status.HTTP_403_FORBIDDEN
             )
 
-        if not report.file or not os.path.exists(report.file.path):
+        if not report.file or not report.file.storage.exists(report.file.name):
             return Response(
-                {"detail": "Report file not found on server."},
+                {"detail": "This file is no longer available. Please upload the report again."},
                 status=status.HTTP_404_NOT_FOUND
             )
 
-        file_handle = open(report.file.path, 'rb')
         filename = os.path.basename(report.file.name)
-        return FileResponse(file_handle, as_attachment=True, filename=filename)
+        return FileResponse(report.file.open('rb'), as_attachment=True, filename=filename)
 
 
 class PatientReportsForDoctorView(generics.ListAPIView):

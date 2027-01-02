@@ -4,17 +4,12 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Building2,
   Phone,
-  Mail,
-  MapPin,
-  Clock,
   Shield,
   ShieldAlert,
   User,
   CheckCircle2,
-  Info,
   Save,
   RotateCcw,
-  Sparkles,
   ArrowRight,
   Bell,
   ScrollText,
@@ -31,6 +26,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { updateCurrentUser, forgotPassword } from '../../api/authApi';
+import { getHospitalSettings, updateHospitalSettings } from '../../api/departmentsApi';
 import AdminLayout from '../../components/admin/AdminLayout';
 import useProfilePhoto from '../../hooks/useProfilePhoto';
 import { getApiError } from '../../utils/apiError';
@@ -58,11 +54,11 @@ const ToggleSwitch = ({ checked, onChange, disabled = false }) => (
 
 const AdminSettingsPage = () => {
   const { currentUser, setCurrentUser } = useAuth();
-  const storageKey = `mediflow_settings_admin_${currentUser?.email || 'default'}`;
+  const preferences = currentUser?.preferences || {};
 
   // Profile photo hook
   const { photoUrl, uploading, uploadError, handlePhotoChange, removePhoto } =
-    useProfilePhoto(currentUser?.email);
+    useProfilePhoto();
   const photoInputRef = useRef(null);
 
   // Name splitting with crash-safe fallback
@@ -72,29 +68,19 @@ const AdminSettingsPage = () => {
   const defaultLastName = nameParts.slice(1).join(' ') || '';
 
   // 1. Hospital Facility Settings State
-  const [facilityName, setFacilityName] = useState('MediFlow AI Healthcare');
-  const [emergencyPhone, setEmergencyPhone] = useState('112');
-  const [supportEmail, setSupportEmail] = useState('support@mediflow.ai');
-  const [facilityAddress, setFacilityAddress] = useState('Main Medical Block, Tower A, Health City');
-  const [operatingHours, setOperatingHours] = useState('24/7 Emergency & Inpatient Services; OPD 08:00 - 20:00');
+  const [hospital, setHospital] = useState(null);
+  const [savedHospital, setSavedHospital] = useState(null);
+  const setHospitalField = (field) => (e) => setHospital((prev) => ({ ...prev, [field]: e.target.value }));
 
   // 2. Administrator Account Profile State
   const [firstName, setFirstName] = useState(defaultFirstName);
   const [lastName, setLastName] = useState(defaultLastName);
-  const [adminTitle, setAdminTitle] = useState('Hospital Super Administrator');
-  const [phone, setPhone] = useState('+91 98765 43210');
+  const [adminTitle, setAdminTitle] = useState(preferences.title || 'Hospital Super Administrator');
+  const [phone, setPhone] = useState(preferences.phone || '');
 
-  // 3. Clinical Governance & Operations State
-  const [requireDoctorApproval, setRequireDoctorApproval] = useState(true);
-  const [autoTriageEmergency, setAutoTriageEmergency] = useState(true);
-  const [enableAuditLogs, setEnableAuditLogs] = useState(true);
-  const [defaultCurrency] = useState('INR (₹)');
-
-  // 4. Hospital System Alerts & Notifications State
-  const [alertUrgentEmergency, setAlertUrgentEmergency] = useState(true);
-  const [alertDoctorRegister, setAlertDoctorRegister] = useState(true);
-  const [alertHighValueInvoice, setAlertHighValueInvoice] = useState(true);
-  const [alertDailyDigest, setAlertDailyDigest] = useState(true);
+  // 3. Email switches
+  const [emailRegistrations, setEmailRegistrations] = useState(preferences.email_doctor_registrations !== false);
+  const [emailFeedback, setEmailFeedback] = useState(preferences.email_feedback !== false);
 
   // 5. Toast Feedback
   const [toastMessage, setToastMessage] = useState('');
@@ -115,111 +101,58 @@ const AdminSettingsPage = () => {
   const [otpLoading, setOtpLoading] = useState(false);
   const [otpMsg, setOtpMsg] = useState({ type: '', text: '' });
 
-  // Load persisted preferences
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.facilityName) setFacilityName(parsed.facilityName);
-        if (parsed.emergencyPhone) setEmergencyPhone(parsed.emergencyPhone);
-        if (parsed.supportEmail) setSupportEmail(parsed.supportEmail);
-        if (parsed.facilityAddress) setFacilityAddress(parsed.facilityAddress);
-        if (parsed.operatingHours) setOperatingHours(parsed.operatingHours);
-        if (parsed.firstName) setFirstName(parsed.firstName);
-        if (parsed.lastName !== undefined) setLastName(parsed.lastName);
-        if (parsed.adminTitle) setAdminTitle(parsed.adminTitle);
-        if (parsed.phone) setPhone(parsed.phone);
-        if (parsed.requireDoctorApproval !== undefined) setRequireDoctorApproval(parsed.requireDoctorApproval);
-        if (parsed.autoTriageEmergency !== undefined) setAutoTriageEmergency(parsed.autoTriageEmergency);
-        if (parsed.enableAuditLogs !== undefined) setEnableAuditLogs(parsed.enableAuditLogs);
-        if (parsed.alertUrgentEmergency !== undefined) setAlertUrgentEmergency(parsed.alertUrgentEmergency);
-        if (parsed.alertDoctorRegister !== undefined) setAlertDoctorRegister(parsed.alertDoctorRegister);
-        if (parsed.alertHighValueInvoice !== undefined) setAlertHighValueInvoice(parsed.alertHighValueInvoice);
-        if (parsed.alertDailyDigest !== undefined) setAlertDailyDigest(parsed.alertDailyDigest);
-      }
-    } catch (e) {
-      console.error('Failed to load admin settings', e);
-    }
-  }, [storageKey]);
-
   const triggerToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3500);
   };
+
+  useEffect(() => {
+    getHospitalSettings()
+      .then((data) => {
+        setHospital(data);
+        setSavedHospital(data);
+      })
+      .catch((err) => triggerToast(getApiError(err, 'Could not load the hospital details.')));
+  }, []);
 
   // Save Settings Handler
   const handleSave = async (e) => {
     e.preventDefault();
     const updatedFullName = `${firstName} ${lastName}`.trim() || 'Admin User';
 
-    const payload = {
-      facilityName,
-      emergencyPhone,
-      supportEmail,
-      facilityAddress,
-      operatingHours,
-      firstName,
-      lastName,
-      fullName: updatedFullName,
-      adminTitle,
-      phone,
-      requireDoctorApproval,
-      autoTriageEmergency,
-      enableAuditLogs,
-      alertUrgentEmergency,
-      alertDoctorRegister,
-      alertHighValueInvoice,
-      alertDailyDigest,
-      updatedAt: new Date().toISOString(),
-    };
-
     try {
-      await updateCurrentUser({ full_name: updatedFullName });
-      localStorage.setItem(storageKey, JSON.stringify(payload));
-      if (currentUser && setCurrentUser) {
-        setCurrentUser({
-          ...currentUser,
-          full_name: updatedFullName,
-        });
+      if (hospital) {
+        const saved = await updateHospitalSettings(hospital);
+        setHospital(saved);
+        setSavedHospital(saved);
       }
-      triggerToast('Your name is saved to your account. Other preferences are saved in this browser only.');
+      const savedUser = await updateCurrentUser({
+        full_name: updatedFullName,
+        preferences: {
+          phone,
+          title: adminTitle,
+          email_doctor_registrations: emailRegistrations,
+          email_feedback: emailFeedback,
+        },
+      });
+      setCurrentUser(savedUser);
+      triggerToast('Settings saved.');
     } catch (err) {
       console.error(err);
       triggerToast(getApiError(err, 'Could not save settings.'));
     }
   };
 
-  // Reset to Defaults
+  // Undo Changes
   const handleReset = () => {
-    setFacilityName('MediFlow AI Healthcare');
-    setEmergencyPhone('112');
-    setSupportEmail('support@mediflow.ai');
-    setFacilityAddress('Main Medical Block, Tower A, Health City');
-    setOperatingHours('24/7 Emergency & Inpatient Services; OPD 08:00 - 20:00');
+    setHospital(savedHospital);
     setFirstName(defaultFirstName);
     setLastName(defaultLastName);
-    setAdminTitle('Hospital Super Administrator');
-    setPhone('+91 98765 43210');
-    setRequireDoctorApproval(true);
-    setAutoTriageEmergency(true);
-    setEnableAuditLogs(true);
-    setAlertUrgentEmergency(true);
-    setAlertDoctorRegister(true);
-    setAlertHighValueInvoice(true);
-    setAlertDailyDigest(true);
-    try {
-      localStorage.removeItem(storageKey);
-      if (currentUser && setCurrentUser) {
-        setCurrentUser({
-          ...currentUser,
-          full_name: rawFullName,
-        });
-      }
-      triggerToast('System settings reset to default values.');
-    } catch (err) {
-      console.error(err);
-    }
+    setAdminTitle(preferences.title || 'Hospital Super Administrator');
+    setPhone(preferences.phone || '');
+    setEmailRegistrations(preferences.email_doctor_registrations !== false);
+    setEmailFeedback(preferences.email_feedback !== false);
+    triggerToast('Unsaved changes were undone.');
   };
 
   // Inline OTP Request Handler
@@ -421,21 +354,21 @@ const AdminSettingsPage = () => {
                     <Building2 className="w-4 h-4 text-slate-400" />
                     Facility
                   </span>
-                  <span className="font-semibold text-slate-800 truncate max-w-[150px]">{facilityName}</span>
+                  <span className="font-semibold text-slate-800 truncate max-w-[150px]">{savedHospital?.name}</span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600">
                   <span className="flex items-center gap-2 text-slate-400">
                     <Phone className="w-4 h-4 text-slate-400" />
                     Emergency
                   </span>
-                  <span className="font-semibold text-slate-800">{emergencyPhone}</span>
+                  <span className="font-semibold text-slate-800">{savedHospital?.emergency_phone}</span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600">
                   <span className="flex items-center gap-2 text-slate-400">
                     <Receipt className="w-4 h-4 text-slate-400" />
                     Currency
                   </span>
-                  <span className="font-bold text-slate-800">{defaultCurrency}</span>
+                  <span className="font-bold text-slate-800">INR (₹)</span>
                 </div>
                 <div className="flex items-center justify-between text-slate-600">
                   <span className="flex items-center gap-2 text-slate-400">
@@ -503,7 +436,7 @@ const AdminSettingsPage = () => {
                   Hospital &amp; Healthcare Facility Profile
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Configure facility branding, official contact channels, and emergency helplines
+                  These details appear at the bottom of every appointment email. Leave a field empty to hide it.
                 </p>
               </div>
 
@@ -514,8 +447,9 @@ const AdminSettingsPage = () => {
                   </label>
                   <input
                     type="text"
-                    value={facilityName}
-                    onChange={(e) => setFacilityName(e.target.value)}
+                    value={hospital?.name || ''}
+                    disabled={!hospital}
+                    onChange={setHospitalField('name')}
                     className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
                     required
                   />
@@ -526,8 +460,9 @@ const AdminSettingsPage = () => {
                   </label>
                   <input
                     type="text"
-                    value={emergencyPhone}
-                    onChange={(e) => setEmergencyPhone(e.target.value)}
+                    value={hospital?.emergency_phone || ''}
+                    disabled={!hospital}
+                    onChange={setHospitalField('emergency_phone')}
                     className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all font-mono"
                     required
                   />
@@ -541,8 +476,9 @@ const AdminSettingsPage = () => {
                   </label>
                   <input
                     type="email"
-                    value={supportEmail}
-                    onChange={(e) => setSupportEmail(e.target.value)}
+                    value={hospital?.support_email || ''}
+                    disabled={!hospital}
+                    onChange={setHospitalField('support_email')}
                     className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
                   />
                 </div>
@@ -552,11 +488,26 @@ const AdminSettingsPage = () => {
                   </label>
                   <input
                     type="text"
-                    value={facilityAddress}
-                    onChange={(e) => setFacilityAddress(e.target.value)}
+                    value={hospital?.address || ''}
+                    disabled={!hospital}
+                    onChange={setHospitalField('address')}
                     className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
                   />
                 </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+                  Reception Phone
+                </label>
+                <input
+                  type="text"
+                  value={hospital?.reception_phone || ''}
+                    disabled={!hospital}
+                    placeholder="Real hospital number"
+                  onChange={setHospitalField('reception_phone')}
+                  className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
+                />
               </div>
 
               <div>
@@ -565,8 +516,9 @@ const AdminSettingsPage = () => {
                 </label>
                 <input
                   type="text"
-                  value={operatingHours}
-                  onChange={(e) => setOperatingHours(e.target.value)}
+                  value={hospital?.operating_hours || ''}
+                    disabled={!hospital}
+                  onChange={setHospitalField('operating_hours')}
                   className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
                 />
               </div>
@@ -660,45 +612,25 @@ const AdminSettingsPage = () => {
                   Clinical Governance &amp; Operating Policies
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Configure hospital authorization rules and consultation priority workflows
+                  Safety rules that cannot be switched off
                 </p>
               </div>
 
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">
-                      Mandatory Doctor Verification Gate
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Require administrator signoff before newly registered doctors can attend patients
-                    </p>
+                    <p className="text-xs font-bold text-slate-800">Doctor Approval</p>
+                    <p className="text-[11px] text-slate-500">New doctors cannot see patients until an administrator approves them</p>
                   </div>
-                  <ToggleSwitch checked={requireDoctorApproval} onChange={setRequireDoctorApproval} />
+                  <span className="text-xs font-bold text-emerald-700 shrink-0">Always on</span>
                 </div>
 
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">
-                      Emergency Triage Auto-Prioritization
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Automatically position emergency patient consults at the top of doctors' queues
-                    </p>
+                    <p className="text-xs font-bold text-slate-800">Audit Logs</p>
+                    <p className="text-[11px] text-slate-500">Important actions such as logins, bookings and approvals are recorded</p>
                   </div>
-                  <ToggleSwitch checked={autoTriageEmergency} onChange={setAutoTriageEmergency} />
-                </div>
-
-                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                  <div>
-                    <p className="text-xs font-bold text-slate-800">
-                      Regulatory Audit Trail Logging
-                    </p>
-                    <p className="text-[11px] text-slate-500">
-                      Log all clinical and administrative actions continuously for healthcare compliance
-                    </p>
-                  </div>
-                  <ToggleSwitch checked={enableAuditLogs} onChange={setEnableAuditLogs} />
+                  <span className="text-xs font-bold text-emerald-700 shrink-0">Always on</span>
                 </div>
               </div>
             </div>
@@ -708,45 +640,30 @@ const AdminSettingsPage = () => {
               <div className="border-b border-slate-100 pb-4">
                 <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                   <Bell className="w-4 h-4 text-[#0EA5C9]" />
-                  System Notifications &amp; Alert Broadcaster
+                  Email Notifications
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Control high-priority notifications dispatched to hospital administrators
+                  Choose which emails you get. Everything also appears under the bell icon.
                 </p>
               </div>
 
               <div className="space-y-3.5">
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">Urgent Emergency Department Alerts</p>
-                    <p className="text-[11px] text-slate-500">High-priority alerts for critical ER triage admissions</p>
+                    <p className="text-xs font-bold text-slate-800">New Doctor Registrations</p>
+                    <p className="text-[11px] text-slate-500">Email when a doctor registers and needs approval</p>
                   </div>
-                  <ToggleSwitch checked={alertUrgentEmergency} onChange={setAlertUrgentEmergency} />
+                  <ToggleSwitch checked={emailRegistrations} onChange={setEmailRegistrations} />
                 </div>
 
                 <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">New Practitioner Registration Pending</p>
-                    <p className="text-[11px] text-slate-500">Alerts when doctors register and require license approval</p>
+                    <p className="text-xs font-bold text-slate-800">Patient Feedback</p>
+                    <p className="text-[11px] text-slate-500">Email when a patient rates a visit</p>
                   </div>
-                  <ToggleSwitch checked={alertDoctorRegister} onChange={setAlertDoctorRegister} />
+                  <ToggleSwitch checked={emailFeedback} onChange={setEmailFeedback} />
                 </div>
 
-                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                  <div>
-                    <p className="text-xs font-bold text-slate-800">High-Value Invoice Settlements</p>
-                    <p className="text-[11px] text-slate-500">Notifications when major billing collections are settled</p>
-                  </div>
-                  <ToggleSwitch checked={alertHighValueInvoice} onChange={setAlertHighValueInvoice} />
-                </div>
-
-                <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                  <div>
-                    <p className="text-xs font-bold text-slate-800">Daily Hospital Census &amp; Occupancy Digest</p>
-                    <p className="text-[11px] text-slate-500">Daily automated summary of bed occupancy, revenue &amp; appointments</p>
-                  </div>
-                  <ToggleSwitch checked={alertDailyDigest} onChange={setAlertDailyDigest} />
-                </div>
               </div>
             </div>
 
@@ -997,7 +914,7 @@ const AdminSettingsPage = () => {
                   onClick={handleReset}
                   className="px-4 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-all"
                 >
-                  Reset Defaults
+                  Undo Changes
                 </button>
                 <button
                   type="submit"

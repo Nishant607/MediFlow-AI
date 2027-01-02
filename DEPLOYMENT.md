@@ -90,8 +90,8 @@ This was intentionally left open for development and portfolio review purposes.
 ## Render Free Plan Limits
 
 - **Database:** a free Postgres database expires 30 days after creation and is deleted 14 days later. Upgrade it, or use another Postgres host, for a site that must stay online.
-- **Uploaded files:** the disk is wiped on every restart and deploy, so uploaded medical reports are lost. Use permanent file storage for real use.
-- **Background services:** Celery Beat needs its own paid service. Without it, daily reminders are not sent automatically; an admin can send them from the dashboard.
+- **Uploaded files:** the disk is wiped on every restart, so uploads are kept in the database instead (30 MB per patient). The free Neon plan has limited space, so check its usage now and then.
+- **Daily reminders:** `.github/workflows/daily-reminders.yml` calls the backend twice a day, so no paid Celery Beat service is needed. Change the address in that file if the backend moves. GitHub pauses scheduled workflows after 60 days without repository activity; turn it on again under **Actions**.
 
 ---
 

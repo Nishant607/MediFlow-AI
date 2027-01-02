@@ -1,3 +1,5 @@
+import re
+
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 from django.contrib.auth.password_validation import validate_password
@@ -9,6 +11,9 @@ from apps.users.models import User
 from apps.patients.models import PatientProfile
 from apps.doctors.models import DoctorProfile
 from apps.departments.models import Department
+from apps.users.preferences import get_preferences
+
+MAX_PHOTO_LENGTH = 150_000
 
 
 def validate_birth_date(value):
@@ -244,10 +249,27 @@ class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
         return data
 
 
+def validate_photo(value):
+    """The browser shrinks the photo first, so a large value is a mistake."""
+    if value == '':
+        return value
+    match = re.fullmatch(r'data:image/(?:jpeg|png|webp);base64,([A-Za-z0-9+/]+={0,2})', str(value))
+    if not match:
+        raise serializers.ValidationError('The photo must be a JPG, PNG or WEBP image.')
+    if len(value) > MAX_PHOTO_LENGTH:
+        raise serializers.ValidationError('The photo is too large.')
+    return value
+
+
 class UserMeSerializer(serializers.ModelSerializer):
+    preferences = serializers.SerializerMethodField()
     patient_profile = PatientProfileSerializer(read_only=True)
     doctor_profile = DoctorProfileSerializer(read_only=True)
 
     class Meta:
         model = User
-        fields = ('id', 'email', 'full_name', 'role', 'is_active', 'created_at', 'patient_profile', 'doctor_profile')
+        fields = ('id', 'email', 'full_name', 'role', 'is_active', 'created_at', 'patient_profile', 'doctor_profile',
+                  'preferences', 'photo')
+
+    def get_preferences(self, obj):
+        return get_preferences(obj)

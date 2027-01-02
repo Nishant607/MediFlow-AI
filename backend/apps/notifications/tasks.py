@@ -1,3 +1,5 @@
+import logging
+import time
 from datetime import timedelta
 from celery import shared_task
 from django.conf import settings
@@ -7,11 +9,25 @@ from django.utils.safestring import mark_safe
 
 from apps.appointments.models import Appointment
 from apps.billing.models import Invoice
+from apps.departments.models import HospitalSettings
 from apps.doctors.names import bare_doctor_name
 from apps.notifications.models import Notification
 from apps.notifications.email_service import dispatch_email
+from apps.users.preferences import wants_email
+
+logger = logging.getLogger(__name__)
 
 PORTAL_URL = settings.FRONTEND_URL
+
+
+def _contact_line():
+    """The hospital's contact details from admin Settings; empty ones are left out."""
+    hospital = HospitalSettings.load()
+    parts = [
+        ('Emergency', hospital.emergency_phone), ('Reception', hospital.reception_phone),
+        ('Email', hospital.support_email), ('Address', hospital.address),
+    ]
+    return ' | '.join(f'{label}: {value}' for label, value in parts if value)
 
 
 def _render_email_html(title: str, subtitle: str, badge_text: str, badge_color: str, rows: list[tuple[str, str]], footer_note: str, action_url: str = '', action_text: str = '') -> str:
@@ -93,7 +109,7 @@ def _render_email_html(title: str, subtitle: str, badge_text: str, badge_color: 
                 <tr>
                     <td style="background-color: #f8fafc; padding: 20px 28px; text-align: center; border-top: 1px solid #e2e8f0;">
                         <p style="margin: 0 0 6px 0; font-size: 12px; color: #64748b; font-weight: 500;">
-                            Emergency Helpline: <strong>102</strong> &bull; Reception: <strong>+91 (011) 2345-6789</strong> &bull; Email: <a href="mailto:support@mediflow.ai" style="color: #0098A6; text-decoration: none;">support@mediflow.ai</a>
+                            {escape(_contact_line())}
                         </p>
                         <p style="margin: 0; font-size: 11px; color: #94a3b8;">
                             MediFlow AI Healthcare Center &bull; Automated Clinical Notification System &bull; Please do not reply directly to this email.
@@ -170,7 +186,7 @@ INSTRUCTIONS FOR YOUR VISIT:
 2. Please bring a valid government photo ID and any prior prescriptions/lab reports.
 3. Manage or view your appointment at: {PORTAL_URL}/patient/appointments
 
-24x7 Emergency Helpline: 102 | Support: support@mediflow.ai
+{_contact_line()}
 MediFlow AI Healthcare Center
 """
     patient_html = _render_email_html(
@@ -253,7 +269,7 @@ MediFlow AI Clinical Suite
             action_text="Open Doctor Portal"
         )
 
-        if doctor_email:
+        if wants_email(doctor_user, 'email_bookings'):
             dispatch_email(
                 recipient_email=doctor_email,
                 subject=doc_subject,
@@ -300,7 +316,7 @@ Your appointment with Dr. {doctor_name} scheduled for {date_str} at {time_str} h
 If you need to book a fresh consultation, please visit:
 {PORTAL_URL}/patient/appointments
 
-Hospital Helpline: 102 | MediFlow AI Healthcare
+{_contact_line()}
 """
     patient_html = _render_email_html(
         title="Appointment Cancelled",
@@ -349,7 +365,7 @@ Hospital Helpline: 102 | MediFlow AI Healthcare
             action_url=f"{PORTAL_URL}/doctor/schedule",
             action_text="View Schedule"
         )
-        if doctor_user.email:
+        if wants_email(doctor_user, 'email_bookings'):
             dispatch_email(
                 recipient_email=doctor_user.email,
                 subject="Appointment Cancellation",
@@ -394,52 +410,39 @@ def send_invoice_generated_notification(invoice_id):
         action_text="View Invoice & Pay"
     )
 
-    dispatch_email(
-        recipient_email=patient_user.email,
-        subject="Invoice Generated",
-        plain_text=message,
-        html_content=invoice_html
-    )
-
-
-@shared_task
-def send_appointment_reminders(target_date=None):
-    """
-    Sends detailed reminder emails to BOTH the patient and the doctor
-    for upcoming scheduled appointments. Defaults to tomorrow's appointments.
-    """
-    if target_date is None:
-        target_date = timezone.localtime().date() + timedelta(days=1)
-
-    appointments = Appointment.objects.filter(
-        appointment_date=target_date,
-        status='SCHEDULED'
-    ).select_related('patient__user', 'doctor__user', 'doctor__department')
-
-    reminders_sent = 0
-    for appt in appointments:
-        patient_user = appt.patient.user
-        doctor_user = getattr(appt.doctor, 'user', None)
-
-        patient_name = patient_user.full_name or patient_user.email
-        doctor_name = bare_doctor_name(doctor_user.full_name if doctor_user else 'Doctor')
-        department_name = appt.doctor.department.name if appt.doctor.department else 'General'
-
-        date_str = str(appt.appointment_date)
-        time_str = str(appt.appointment_time)[:5] if len(str(appt.appointment_time)) >= 5 else str(appt.appointment_time)
-        reason = (appt.reason or '').strip() or 'General Consultation'
-
-        # 1. Patient In-App Notification (Exact string preserved for test assertions)
-        message = f"Reminder: You have an appointment with Dr. {doctor_name} tomorrow at {time_str}."
-        Notification.objects.create(
-            user=patient_user,
-            notification_type='APPOINTMENT_REMINDER',
-            message=message
+    if wants_email(patient_user, 'email_updates'):
+        dispatch_email(
+            recipient_email=patient_user.email,
+            subject="Invoice Generated",
+            plain_text=message,
+            html_content=invoice_html
         )
 
-        # 2. Detailed Patient Reminder Email
-        patient_subject = "Appointment Reminder"
-        patient_text_body = f"""Dear {patient_name},
+
+def _send_reminder(appt):
+    """Sends one appointment's reminder to the patient and the doctor."""
+    patient_user = appt.patient.user
+    doctor_user = getattr(appt.doctor, 'user', None)
+
+    patient_name = patient_user.full_name or patient_user.email
+    doctor_name = bare_doctor_name(doctor_user.full_name if doctor_user else 'Doctor')
+    department_name = appt.doctor.department.name if appt.doctor.department else 'General'
+
+    date_str = str(appt.appointment_date)
+    time_str = str(appt.appointment_time)[:5] if len(str(appt.appointment_time)) >= 5 else str(appt.appointment_time)
+    reason = (appt.reason or '').strip() or 'General Consultation'
+
+    # 1. Patient In-App Notification (Exact string preserved for test assertions)
+    message = f"Reminder: You have an appointment with Dr. {doctor_name} tomorrow at {time_str}."
+    Notification.objects.create(
+        user=patient_user,
+        notification_type='APPOINTMENT_REMINDER',
+        message=message
+    )
+
+    # 2. Detailed Patient Reminder Email
+    patient_subject = "Appointment Reminder"
+    patient_text_body = f"""Dear {patient_name},
 
 Reminder: You have an appointment with Dr. {doctor_name} tomorrow at {time_str}.
 
@@ -460,27 +463,28 @@ IMPORTANT REMINDERS:
 • Carry any past prescriptions, diagnostic reports, and personal ID.
 • Reschedule or cancel if necessary: {PORTAL_URL}/patient/appointments
 
-Emergency Helpline: 102 | Support: support@mediflow.ai
+{_contact_line()}
 MediFlow AI Healthcare
 """
-        patient_html = _render_email_html(
-            title="Appointment Reminder",
-            subtitle=f"Hello <strong>{escape(patient_name)}</strong>, a friendly reminder that you have an appointment scheduled for tomorrow.",
-            badge_text="REMINDER",
-            badge_color="#f59e0b",
-            rows=[
-                ("Doctor", f"Dr. {doctor_name} ({appt.doctor.specialization})"),
-                ("Department", department_name),
-                ("Date", f"{date_str} (Tomorrow)"),
-                ("Time Slot", time_str),
-                ("Reason", reason),
-                ("Status", mark_safe("<span style='color: #059669; font-weight: 700;'>Confirmed</span>")),
-            ],
-            footer_note="<strong>Checklist:</strong> Please arrive 15 minutes before your time. Don't forget your previous medical records.",
-            action_url=f"{PORTAL_URL}/patient/appointments",
-            action_text="View in Portal"
-        )
+    patient_html = _render_email_html(
+        title="Appointment Reminder",
+        subtitle=f"Hello <strong>{escape(patient_name)}</strong>, a friendly reminder that you have an appointment scheduled for tomorrow.",
+        badge_text="REMINDER",
+        badge_color="#f59e0b",
+        rows=[
+            ("Doctor", f"Dr. {doctor_name} ({appt.doctor.specialization})"),
+            ("Department", department_name),
+            ("Date", f"{date_str} (Tomorrow)"),
+            ("Time Slot", time_str),
+            ("Reason", reason),
+            ("Status", mark_safe("<span style='color: #059669; font-weight: 700;'>Confirmed</span>")),
+        ],
+        footer_note="<strong>Checklist:</strong> Please arrive 15 minutes before your time. Don't forget your previous medical records.",
+        action_url=f"{PORTAL_URL}/patient/appointments",
+        action_text="View in Portal"
+    )
 
+    if wants_email(patient_user, 'email_reminders'):
         dispatch_email(
             recipient_email=patient_user.email,
             subject=patient_subject,
@@ -488,10 +492,10 @@ MediFlow AI Healthcare
             html_content=patient_html
         )
 
-        # 3. Detailed Doctor Reminder Email
-        if doctor_user and doctor_user.email:
-            doc_subject = f"Daily Schedule Reminder: Appointment with {patient_name} tomorrow at {time_str}"
-            doc_text_body = f"""Dear Dr. {doctor_name},
+    # 3. Detailed Doctor Reminder Email
+    if doctor_user and wants_email(doctor_user, 'email_reminders'):
+        doc_subject = f"Daily Schedule Reminder: Appointment with {patient_name} tomorrow at {time_str}"
+        doc_text_body = f"""Dear Dr. {doctor_name},
 
 This is a schedule reminder for your consultation tomorrow.
 
@@ -512,33 +516,59 @@ You can review patient chart and prepare from your Doctor Portal:
 
 MediFlow AI Clinical Suite
 """
-            doc_html = _render_email_html(
-                title="Schedule Reminder: Upcoming Consultation",
-                subtitle=f"Dear <strong>Dr. {escape(doctor_name)}</strong>, you have an appointment scheduled for tomorrow.",
-                badge_text="DOCTOR REMINDER",
-                badge_color="#f59e0b",
-                rows=[
-                    ("Patient Name", patient_name),
-                    ("Patient Contact", appt.patient.phone or patient_user.email),
-                    ("Date", f"{date_str} (Tomorrow)"),
-                    ("Time Slot", time_str),
-                    ("Chief Complaint", reason),
-                    ("Status", mark_safe("<span style='color: #0284c7; font-weight: 700;'>Scheduled</span>")),
-                ],
-                footer_note="Access digital consultation and patient history from your Doctor Portal.",
-                action_url=f"{PORTAL_URL}/doctor/schedule",
-                action_text="Open Doctor Portal"
-            )
+        doc_html = _render_email_html(
+            title="Schedule Reminder: Upcoming Consultation",
+            subtitle=f"Dear <strong>Dr. {escape(doctor_name)}</strong>, you have an appointment scheduled for tomorrow.",
+            badge_text="DOCTOR REMINDER",
+            badge_color="#f59e0b",
+            rows=[
+                ("Patient Name", patient_name),
+                ("Patient Contact", appt.patient.phone or patient_user.email),
+                ("Date", f"{date_str} (Tomorrow)"),
+                ("Time Slot", time_str),
+                ("Chief Complaint", reason),
+                ("Status", mark_safe("<span style='color: #0284c7; font-weight: 700;'>Scheduled</span>")),
+            ],
+            footer_note="Access digital consultation and patient history from your Doctor Portal.",
+            action_url=f"{PORTAL_URL}/doctor/schedule",
+            action_text="Open Doctor Portal"
+        )
 
-            dispatch_email(
-                recipient_email=doctor_user.email,
-                subject=doc_subject,
-                plain_text=doc_text_body,
-                html_content=doc_html
-            )
+        dispatch_email(
+            recipient_email=doctor_user.email,
+            subject=doc_subject,
+            plain_text=doc_text_body,
+            html_content=doc_html
+        )
 
+
+@shared_task
+def send_appointment_reminders(target_date=None, time_limit=None):
+    """
+    Reminds the patient and the doctor of each scheduled appointment on `target_date`
+    (tomorrow by default). An appointment is reminded once, however often this runs.
+    Stops after `time_limit` seconds; the next run continues. Returns how many were sent.
+    """
+    if target_date is None:
+        target_date = timezone.localdate() + timedelta(days=1)
+    started = time.monotonic()
+    due = Appointment.objects.filter(
+        appointment_date=target_date, status='SCHEDULED', reminder_sent_at=None
+    )
+
+    reminders_sent = 0
+    for appointment in due.select_related('patient__user', 'doctor__user', 'doctor__department'):
+        if time_limit is not None and time.monotonic() - started > time_limit:
+            break
+        # Marked first, so that two runs at the same moment cannot both send it.
+        if not due.filter(pk=appointment.pk).update(reminder_sent_at=timezone.now()):
+            continue
+        try:
+            _send_reminder(appointment)
+        except Exception:
+            logger.exception('Reminder for appointment %s failed', appointment.pk)
+            continue
         reminders_sent += 1
-
     return reminders_sent
 
 
@@ -614,7 +644,7 @@ def send_doctor_registration_pending_notification(doctor_profile_id):
             notification_type='DOCTOR_PENDING_APPROVAL',
             message=admin_msg
         )
-        if admin_user.email:
+        if wants_email(admin_user, 'email_doctor_registrations'):
             dispatch_email(
                 recipient_email=admin_user.email,
                 subject=email_subject,
@@ -694,7 +724,7 @@ def send_feedback_request_notification(appointment_id):
         message=msg
     )
 
-    if patient_user.email:
+    if wants_email(patient_user, 'email_updates'):
         rate_url = f"{PORTAL_URL}/patient/appointments?tab=past&rate={appointment.id}"
         html_body = _render_email_html(
             title="How Was Your Consultation?",
@@ -776,7 +806,7 @@ def send_feedback_submitted_notification(feedback_id):
             notification_type='FEEDBACK_SUBMITTED',
             message=admin_msg
         )
-        if admin_user.email:
+        if wants_email(admin_user, 'email_feedback'):
             dispatch_email(
                 recipient_email=admin_user.email,
                 subject=f"{prefix}: {fb.rating}★ for Dr. {doctor_name}",

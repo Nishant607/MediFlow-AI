@@ -16,6 +16,7 @@ from apps.appointments.constants import SLOT_DURATION_MINUTES
 from apps.appointments.models import Appointment, AppointmentFeedback
 from apps.appointments.services import get_available_slots, is_slot_bookable
 from apps.billing.models import Invoice, InvoiceItem
+from apps.departments.models import HospitalSettings
 from apps.doctors.models import DoctorProfile
 from apps.doctors.names import bare_doctor_name
 from apps.medical_records.models import Prescription
@@ -80,7 +81,16 @@ def _limited(queryset, to_row):
 
 def hospital_info(user, actions, query):
     chunks = get_relevant_chunks(str(query))
-    return {'documents': [chunk[:1000] for chunk in chunks]} if chunks else {'documents': [], 'note': 'Nothing found.'}
+    hospital = HospitalSettings.load()
+    contact = {
+        'name': hospital.name, 'emergency': hospital.emergency_phone, 'reception': hospital.reception_phone,
+        'email': hospital.support_email, 'address': hospital.address, 'hours': hospital.operating_hours,
+    }
+    result = {
+        'documents': [chunk[:1000] for chunk in chunks],
+        'hospital_contact': {key: value for key, value in contact.items() if value},
+    }
+    return result if chunks else {**result, 'note': 'No document found.'}
 
 
 def find_doctors(user, actions, search=''):
@@ -362,9 +372,11 @@ def prepare_doctor_approval(user, actions, doctor_id):
 
 def prepare_reminders(user, actions):
     tomorrow = timezone.localdate() + timedelta(days=1)
-    count = Appointment.objects.filter(appointment_date=tomorrow, status='SCHEDULED').count()
+    count = Appointment.objects.filter(
+        appointment_date=tomorrow, status='SCHEDULED', reminder_sent_at=None
+    ).count()
     if not count:
-        raise ToolError('There are no scheduled appointments tomorrow, so there is nobody to remind.')
+        raise ToolError('Nobody is left to remind: tomorrow has no appointments, or all were reminded already.')
     return _prepare(actions, 'send_reminders', 'Send reminders for tomorrow?', [
         ['Date', tomorrow.strftime('%a, %d %b %Y')], ['Appointments', str(count)],
     ], {})
@@ -381,7 +393,7 @@ _ID = {'type': 'integer'}
 
 # name: (function, description for the model, parameters, required parameters)
 _TOOLS = {
-    'hospital_info': (hospital_info, 'Search hospital documents: visiting hours, fees, policies, insurance, departments, emergency services.', {'query': _text('English keywords')}, ['query']),
+    'hospital_info': (hospital_info, 'Search hospital documents: visiting hours, fees, policies, insurance, departments, emergency services. Also gives the hospital phone, email and address.', {'query': _text('English keywords')}, ['query']),
     'find_doctors': (find_doctors, 'List approved doctors. Search by name, specialization or department in English, or leave empty for all.', {'search': _text('For example "cardio" or "Sharma"')}, []),
     'prepare_cancellation': (prepare_cancellation, 'Show a Confirm card to cancel an appointment. Get appointment_id from a lookup first.', {'appointment_id': _ID}, ['appointment_id']),
     'available_slots': (available_slots, 'Free appointment times of one doctor on one date.', {'doctor_id': _ID, 'date': _DATE}, ['doctor_id', 'date']),

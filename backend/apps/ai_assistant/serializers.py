@@ -16,6 +16,7 @@ class KnowledgeDocumentSerializer(serializers.ModelSerializer):
         model = KnowledgeDocument
         fields = ('id', 'title', 'category', 'file', 'is_active', 'created_at', 'chunk_count')
         read_only_fields = ('id', 'created_at', 'chunk_count')
+        extra_kwargs = {'file': {'write_only': True}}
 
     def get_chunk_count(self, obj):
         return obj.chunks.count()

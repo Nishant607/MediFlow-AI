@@ -54,6 +54,8 @@ class User(AbstractBaseUser, PermissionsMixin):
     is_active = models.BooleanField(default=True)
     is_staff = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
+    preferences = models.JSONField(default=dict, blank=True)  # See apps.users.preferences.
+    photo = models.TextField(blank=True, default='')  # A small image as a data: URL.
 
     objects = UserManager()
 

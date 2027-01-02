@@ -32,8 +32,8 @@ const Navbar = () => {
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  // Profile photo — loads from localStorage scoped to email
-  const { photoUrl } = useProfilePhoto(currentUser?.email);
+  // Profile photo — saved in the account
+  const { photoUrl } = useProfilePhoto();
 
   const role = currentUser?.role;
 

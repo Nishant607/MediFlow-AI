@@ -49,7 +49,7 @@ A full-stack, AI-powered hospital management platform built as a portfolio proje
 
 ### Notifications
 - In-app notifications for: appointment booked, appointment cancelled, invoice generated, appointment reminder
-- Daily reminder Celery Beat task (runs at 8 AM) for tomorrow's appointments
+- Automatic daily reminders for tomorrow's appointments (GitHub Actions schedule, or Celery Beat)
 - Email notifications via console backend in dev (SMTP-configurable for production)
 
 ### AI Patient Assistant

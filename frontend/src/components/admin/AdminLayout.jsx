@@ -452,7 +452,8 @@ const AdminLayout = ({ children }) => {
         </header>
 
         {/* ── PAGE CONTENT ─────────────────────────────── */}
-        <main className="flex-1 overflow-y-auto">
+        {/* The bottom space keeps the last buttons clear of the chat button. */}
+        <main className="flex-1 overflow-y-auto pb-16">
           {children}
         </main>
       </div>

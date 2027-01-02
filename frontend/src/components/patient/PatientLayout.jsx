@@ -39,7 +39,7 @@ const PatientLayout = ({ children }) => {
   const userMenuRef = useRef(null);
 
   // Profile photo scoped to email
-  const { photoUrl } = useProfilePhoto(currentUser?.email);
+  const { photoUrl } = useProfilePhoto();
 
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
@@ -410,7 +410,8 @@ const PatientLayout = ({ children }) => {
         </header>
 
         {/* ── PAGE CONTENT ─────────────────────────────── */}
-        <main className="flex-1 overflow-y-auto">
+        {/* The bottom space keeps the last buttons clear of the chat button. */}
+        <main className="flex-1 overflow-y-auto pb-16">
           {children}
         </main>
       </div>

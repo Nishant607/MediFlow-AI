@@ -1,8 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   User,
-  Mail,
   Phone,
   Stethoscope,
   Award,
@@ -11,7 +10,6 @@ import {
   Shield,
   Lock,
   Bell,
-  Check,
   AlertCircle,
   Calendar,
   Save,
@@ -53,6 +51,10 @@ const ToggleSwitch = ({ checked, onChange, disabled = false }) => (
   </button>
 );
 
+const SPECIALIZATIONS = [
+  'Cardiology', 'Neurology', 'Pediatrics', 'Orthopedics', 'General Medicine', 'Dermatology', 'Emergency Care',
+];
+
 const DoctorSettingsPage = () => {
   const { currentUser, setCurrentUser } = useAuth();
   const doctorProfile = currentUser?.doctor_profile || {};
@@ -60,10 +62,10 @@ const DoctorSettingsPage = () => {
 
   // Profile photo hook
   const { photoUrl, uploading, uploadError, handlePhotoChange, removePhoto } =
-    useProfilePhoto(currentUser?.email);
+    useProfilePhoto();
   const photoInputRef = useRef(null);
 
-  const storageKey = `mediflow_settings_doctor_${currentUser?.email || 'default'}`;
+  const preferences = currentUser?.preferences || {};
 
   // Name splitting with safe fallback
   const rawFullName = currentUser?.full_name || 'Practitioner';
@@ -74,7 +76,7 @@ const DoctorSettingsPage = () => {
   // 1. Practitioner Profile State
   const [firstName, setFirstName] = useState(defaultFirstName);
   const [lastName, setLastName] = useState(defaultLastName);
-  const [phone, setPhone] = useState('+91 98765 43210');
+  const [phone, setPhone] = useState(preferences.phone || '');
   const [specialization, setSpecialization] = useState(
     doctorProfile.specialization || 'Cardiologist'
   );
@@ -87,18 +89,14 @@ const DoctorSettingsPage = () => {
   const [availableTime, setAvailableTime] = useState(
     doctorProfile.available_time || 'Mon-Sat, 09:00 - 17:00'
   );
-  const [licenseNumber, setLicenseNumber] = useState('MCI-748291');
+  const [licenseNumber, setLicenseNumber] = useState(preferences.license_number || '');
 
   // 2. Consultation Preferences
-  const [slotDuration, setSlotDuration] = useState('30 Minutes');
-  const [aiAssistantEnabled, setAiAssistantEnabled] = useState(true);
-  const [digitalSignatureEnabled, setDigitalSignatureEnabled] = useState(true);
+  const [showAssistant, setShowAssistant] = useState(preferences.show_assistant !== false);
 
-  // 3. Clinical Notifications State
-  const [notifAppointment, setNotifAppointment] = useState(true);
-  const [notifCheckIn, setNotifCheckIn] = useState(true);
-  const [notifDigest, setNotifDigest] = useState(false);
-  const [notifEmergency, setNotifEmergency] = useState(true);
+  // 3. Email switches
+  const [emailBookings, setEmailBookings] = useState(preferences.email_bookings !== false);
+  const [emailReminders, setEmailReminders] = useState(preferences.email_reminders !== false);
 
   // 4. Security Passwords & Visibility
   const [currentPassword, setCurrentPassword] = useState('');
@@ -119,33 +117,6 @@ const DoctorSettingsPage = () => {
   // 5. Toast Feedback
   const [toastMessage, setToastMessage] = useState('');
 
-  // Load persisted preferences
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (parsed.firstName) setFirstName(parsed.firstName);
-        if (parsed.lastName !== undefined) setLastName(parsed.lastName);
-        if (parsed.phone) setPhone(parsed.phone);
-        if (parsed.specialization) setSpecialization(parsed.specialization);
-        if (parsed.qualification) setQualification(parsed.qualification);
-        if (parsed.experience) setExperience(parsed.experience);
-        if (parsed.availableTime) setAvailableTime(parsed.availableTime);
-        if (parsed.licenseNumber) setLicenseNumber(parsed.licenseNumber);
-        if (parsed.slotDuration) setSlotDuration(parsed.slotDuration);
-        if (parsed.aiAssistantEnabled !== undefined) setAiAssistantEnabled(parsed.aiAssistantEnabled);
-        if (parsed.digitalSignatureEnabled !== undefined) setDigitalSignatureEnabled(parsed.digitalSignatureEnabled);
-        if (parsed.notifAppointment !== undefined) setNotifAppointment(parsed.notifAppointment);
-        if (parsed.notifCheckIn !== undefined) setNotifCheckIn(parsed.notifCheckIn);
-        if (parsed.notifDigest !== undefined) setNotifDigest(parsed.notifDigest);
-        if (parsed.notifEmergency !== undefined) setNotifEmergency(parsed.notifEmergency);
-      }
-    } catch (e) {
-      console.error('Failed to load doctor settings', e);
-    }
-  }, [storageKey]);
-
   const triggerToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(''), 3500);
@@ -156,86 +127,43 @@ const DoctorSettingsPage = () => {
     e.preventDefault();
     const updatedFullName = `${firstName} ${lastName}`.trim() || 'Doctor';
 
-    const payload = {
-      firstName,
-      lastName,
-      fullName: updatedFullName,
-      phone,
-      specialization,
-      qualification,
-      experience,
-      availableTime,
-      licenseNumber,
-      slotDuration,
-      aiAssistantEnabled,
-      digitalSignatureEnabled,
-      notifAppointment,
-      notifCheckIn,
-      notifDigest,
-      notifEmergency,
-      updatedAt: new Date().toISOString(),
-    };
-
     try {
-      await updateCurrentUser({
+      const savedUser = await updateCurrentUser({
         full_name: updatedFullName,
-        phone,
         specialization,
         qualification,
         experience_years: parseInt(experience, 10) || 0,
         available_time: availableTime,
+        preferences: {
+          phone,
+          license_number: licenseNumber,
+          show_assistant: showAssistant,
+          email_bookings: emailBookings,
+          email_reminders: emailReminders,
+        },
       });
-      localStorage.setItem(storageKey, JSON.stringify(payload));
-
-      if (currentUser && setCurrentUser) {
-        setCurrentUser({
-          ...currentUser,
-          full_name: updatedFullName,
-          doctor_profile: {
-            ...currentUser.doctor_profile,
-            specialization,
-            qualification,
-            experience_years: parseInt(experience, 10) || 0,
-            available_time: availableTime,
-          },
-        });
-      }
-      triggerToast('Practitioner credentials & clinical preferences saved successfully!');
+      setCurrentUser(savedUser);
+      triggerToast('Settings saved to your account.');
     } catch (err) {
       console.error(err);
       triggerToast(getApiError(err, 'Could not save doctor profile.'));
     }
   };
 
-  // Reset to Defaults
+  // Undo Changes
   const handleReset = () => {
     setFirstName(defaultFirstName);
     setLastName(defaultLastName);
-    setPhone('+91 98765 43210');
+    setPhone(preferences.phone || '');
     setSpecialization(doctorProfile.specialization || 'Cardiologist');
     setQualification(doctorProfile.qualification || 'MBBS, MD (Medicine)');
     setExperience(doctorProfile.experience_years ? String(doctorProfile.experience_years) : '8');
     setAvailableTime(doctorProfile.available_time || 'Mon-Sat, 09:00 - 17:00');
-    setLicenseNumber('MCI-748291');
-    setSlotDuration('30 Minutes');
-    setAiAssistantEnabled(true);
-    setDigitalSignatureEnabled(true);
-    setNotifAppointment(true);
-    setNotifCheckIn(true);
-    setNotifDigest(false);
-    setNotifEmergency(true);
-    try {
-      localStorage.removeItem(storageKey);
-      if (currentUser && setCurrentUser) {
-        setCurrentUser({
-          ...currentUser,
-          full_name: rawFullName,
-        });
-      }
-      triggerToast('Doctor preferences reset to defaults.');
-    } catch (err) {
-      console.error(err);
-    }
+    setLicenseNumber(preferences.license_number || '');
+    setShowAssistant(preferences.show_assistant !== false);
+    setEmailBookings(preferences.email_bookings !== false);
+    setEmailReminders(preferences.email_reminders !== false);
+    triggerToast('Unsaved changes were undone.');
   };
 
   // Inline OTP Request Handler
@@ -464,7 +392,7 @@ const DoctorSettingsPage = () => {
                   <FileCheck className="w-4 h-4 text-slate-400" />
                   License ID
                 </span>
-                <span className="font-mono font-bold text-slate-800">{licenseNumber}</span>
+                <span className="font-mono font-bold text-slate-800">{licenseNumber || 'Not added'}</span>
               </div>
               <div className="flex items-center justify-between text-slate-600">
                 <span className="flex items-center gap-2 text-slate-400">
@@ -554,13 +482,12 @@ const DoctorSettingsPage = () => {
                     onChange={(e) => setSpecialization(e.target.value)}
                     className="w-full bg-white border border-slate-300 text-slate-800 text-sm rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#0EA5C9] focus:ring-2 focus:ring-[#0EA5C9]/15 transition-all"
                   >
-                    <option value="Cardiology">Cardiology</option>
-                    <option value="Neurology">Neurology</option>
-                    <option value="Pediatrics">Pediatrics</option>
-                    <option value="Orthopedics">Orthopedics</option>
-                    <option value="General Medicine">General Medicine</option>
-                    <option value="Dermatology">Dermatology</option>
-                    <option value="Emergency Care">Emergency Care</option>
+                    {!SPECIALIZATIONS.includes(specialization) && (
+                      <option value={specialization}>{specialization}</option>
+                    )}
+                    {SPECIALIZATIONS.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
                   </select>
                 </div>
                 <div>
@@ -628,28 +555,20 @@ const DoctorSettingsPage = () => {
                     <label className="block text-xs font-semibold text-slate-600 mb-1">
                       Slot Duration
                     </label>
-                    <select
-                      value={slotDuration}
-                      onChange={(e) => setSlotDuration(e.target.value)}
-                      className="w-full bg-white border border-slate-200 text-slate-700 text-xs rounded-xl px-3 py-2"
-                    >
-                      <option value="15 Minutes">15 Minutes</option>
-                      <option value="30 Minutes">30 Minutes</option>
-                      <option value="45 Minutes">45 Minutes</option>
-                    </select>
+                    <p className="text-sm font-semibold text-slate-800">30 minutes (same for every doctor)</p>
                   </div>
 
                   <div className="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 sm:col-span-2">
                     <div>
                       <p className="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                         <Sparkles className="w-3.5 h-3.5 text-[#0EA5C9]" />
-                        AI Clinical Diagnostic Assistant
+                        AI Assistant Button
                       </p>
                       <p className="text-[11px] text-slate-500">
-                        Enable intelligent symptom analysis &amp; treatment suggestions
+                        Show the chat button on every page
                       </p>
                     </div>
-                    <ToggleSwitch checked={aiAssistantEnabled} onChange={setAiAssistantEnabled} />
+                    <ToggleSwitch checked={showAssistant} onChange={setShowAssistant} />
                   </div>
                 </div>
               </div>
@@ -661,7 +580,7 @@ const DoctorSettingsPage = () => {
                   onClick={handleReset}
                   className="px-4 py-2 border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold rounded-xl transition-all"
                 >
-                  Reset Defaults
+                  Undo Changes
                 </button>
                 <button
                   type="submit"
@@ -683,44 +602,28 @@ const DoctorSettingsPage = () => {
             <div className="border-b border-slate-100 pb-4">
               <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
                 <Bell className="w-4 h-4 text-[#0EA5C9]" />
-                Clinical Notifications &amp; Urgent Alerts
+                Email Notifications
               </h3>
               <p className="text-xs text-slate-500 mt-0.5">
-                Configure alerts about appointments, patient arrivals, and high-risk lab results
+                Choose which emails you get, then press Save Practitioner Profile. Everything also appears under the bell icon.
               </p>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                 <div>
-                  <p className="text-xs font-bold text-slate-800">New Patient Appointment Bookings</p>
-                  <p className="text-[11px] text-slate-500">Instant alerts when patients schedule new visits</p>
+                  <p className="text-xs font-bold text-slate-800">Bookings &amp; Cancellations</p>
+                  <p className="text-[11px] text-slate-500">Email when a patient books or an appointment is cancelled</p>
                 </div>
-                <ToggleSwitch checked={notifAppointment} onChange={setNotifAppointment} />
+                <ToggleSwitch checked={emailBookings} onChange={setEmailBookings} />
               </div>
 
               <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
                 <div>
-                  <p className="text-xs font-bold text-slate-800">Patient Check-In &amp; Lobby Arrival Alerts</p>
-                  <p className="text-[11px] text-slate-500">Prompt when a patient checks in at the reception desk</p>
+                  <p className="text-xs font-bold text-slate-800">Appointment Reminders</p>
+                  <p className="text-[11px] text-slate-500">Email the day before each appointment</p>
                 </div>
-                <ToggleSwitch checked={notifCheckIn} onChange={setNotifCheckIn} />
-              </div>
-
-              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                <div>
-                  <p className="text-xs font-bold text-slate-800">Critical &amp; High-Risk Diagnostic Alerts</p>
-                  <p className="text-[11px] text-slate-500">High-priority notification for urgent medical findings</p>
-                </div>
-                <ToggleSwitch checked={notifEmergency} onChange={setNotifEmergency} />
-              </div>
-
-              <div className="flex items-center justify-between p-3.5 rounded-2xl bg-slate-50 border border-slate-100">
-                <div>
-                  <p className="text-xs font-bold text-slate-800">Daily Morning Schedule Digest</p>
-                  <p className="text-[11px] text-slate-500">Daily email summary of all scheduled consultations</p>
-                </div>
-                <ToggleSwitch checked={notifDigest} onChange={setNotifDigest} />
+                <ToggleSwitch checked={emailReminders} onChange={setEmailReminders} />
               </div>
             </div>
           </div>

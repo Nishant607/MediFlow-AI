@@ -55,6 +55,7 @@ const ChatWidget = () => {
 
   if (!currentUser) return null;
   if (currentUser.role === 'doctor' && !currentUser.doctor_profile?.is_approved) return null;
+  if (currentUser.preferences?.show_assistant === false) return null;
   // These pages already show the chat, or are for people who are signing in.
   if (pathname.endsWith('/ai-assistant') || pathname === '/login' || pathname.startsWith('/register')) return null;
 

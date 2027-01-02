@@ -1,0 +1,30 @@
+name: Daily appointment reminders
+
+# The free server sleeps and cannot keep its own timer, so GitHub wakes it up.
+# The second run covers a missed first run and appointments booked during the day.
+on:
+  schedule:
+    - cron: '17 4 * * *'   # 9:47 AM in India
+    - cron: '47 11 * * *'  # 5:17 PM in India
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Send tomorrow's reminders
+        run: |
+          base=https://mediflow-backend-j3yt.onrender.com/api
+          curl -sSf --retry 6 --retry-delay 15 --retry-all-errors --max-time 90 "$base/health/"
+          # Each call sends for about 15 seconds; repeat until all are sent.
+          for attempt in $(seq 20); do
+            reply=$(curl -sSf --max-time 60 -X POST "$base/notifications/daily-reminders/")
+            echo "$reply"
+            case "$reply" in *'"finished":true'*) exit 0 ;; esac
+            sleep 20
+          done
+          echo 'Some reminders are still waiting.'
+          exit 1
