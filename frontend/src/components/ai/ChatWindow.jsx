@@ -11,8 +11,8 @@ const ROLE_TEXT = {
     notice: 'I cannot diagnose or suggest medicine. In an emergency, call 112.',
     suggestions: [
       'Which doctors are available?',
-      'Mujhe appointment book karna hai',
-      'Meri agli appointment kab hai?',
+      'I want to book an appointment',
+      'When is my next appointment?',
       'Do I have any unpaid bills?',
     ],
   },
@@ -20,7 +20,7 @@ const ROLE_TEXT = {
     intro: 'I can show your schedule, your patients and their recorded history, and your reviews.',
     notice: 'I only report what the records say. Check important details in the record itself.',
     suggestions: [
-      'Aaj meri kitni appointments hai?',
+      'How many appointments do I have today?',
       'Show my schedule for this week',
       'Show my patients',
       'How are my reviews?',
@@ -30,7 +30,7 @@ const ROLE_TEXT = {
     intro: 'I can show hospital numbers, appointments, unpaid bills and feedback, and prepare doctor approvals and reminders.',
     notice: 'Answers can contain mistakes. Check important details on the related page.',
     suggestions: [
-      'Aaj ka hospital summary do',
+      'Show today\'s hospital summary',
       'Which doctors are waiting for approval?',
       'Show unpaid bills',
       'Show today\'s appointments',
@@ -176,7 +176,7 @@ const ChatWindow = ({ onClose, className = 'h-[650px] max-h-[80vh] rounded-2xl b
             </div>
             <p className="font-bold text-slate-800 font-display mt-3">How can I help?</p>
             <p className="text-xs text-slate-500 leading-relaxed mt-1.5">{text.intro}</p>
-            <p className="text-xs text-slate-500 mt-1.5">Hindi, English ya Hinglish mein likhein.</p>
+            <p className="text-xs text-slate-500 mt-1.5">You can write in English, Hindi or Hinglish.</p>
             <div className="flex flex-col gap-2 mt-4">
               {text.suggestions.map((suggestion) => (
                 <button
